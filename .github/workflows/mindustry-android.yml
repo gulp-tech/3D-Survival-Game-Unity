@@ -102,7 +102,8 @@ jobs:
         working-directory: ${{ runner.temp }}/Mindustry
         run: |
           set -o pipefail
-          ./gradlew --no-daemon --max-workers=2 --stacktrace android:assembleDebug -PnoLocalArc -Pbuildversion=160.8 2>&1 | tee "$RUNNER_TEMP/mindustry-build.log"
+          ./gradlew --no-daemon --max-workers=2 --stacktrace :tools:pack -PnoLocalArc -Pbuildversion=160.8 2>&1 | tee "$RUNNER_TEMP/mindustry-build.log"
+          ./gradlew --no-daemon --max-workers=2 --stacktrace android:assembleDebug -PnoLocalArc -Pbuildversion=160.8 2>&1 | tee -a "$RUNNER_TEMP/mindustry-build.log"
 
       - name: Preserve Gradle diagnostics if the build fails
         if: steps.mindustry-build.outcome == 'failure'
@@ -130,6 +131,9 @@ jobs:
           fi
           cp "$apk" android-port/Mindustry-Android-v160.8.apk
           unzip -tq android-port/Mindustry-Android-v160.8.apk
+          unzip -Z1 android-port/Mindustry-Android-v160.8.apk > "$RUNNER_TEMP/mindustry-apk-contents.txt"
+          grep -qxF 'assets/sprites/sprites.aatls' "$RUNNER_TEMP/mindustry-apk-contents.txt"
+          grep -qxF 'assets/sprites/fallback/sprites.aatls' "$RUNNER_TEMP/mindustry-apk-contents.txt"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose android-port/Mindustry-Android-v160.8.apk
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging android-port/Mindustry-Android-v160.8.apk | grep "name='io.anuke.mindustry'"
           (cd android-port && sha256sum Mindustry-Android-v160.8.apk > Mindustry-Android-v160.8.apk.sha256)
