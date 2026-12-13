@@ -98,8 +98,11 @@ jobs:
           android_contents = android_build.read_text()
           if "minifyEnabled = true" not in android_contents or "shrinkResources = true" not in android_contents:
               raise SystemExit("Could not find Mindustry's Android build-type settings to adjust debug minification.")
+          if "minSdkVersion 21" not in android_contents:
+              raise SystemExit("Could not find Mindustry's minSdkVersion to disable incompatible interface-method desugaring.")
           android_contents = android_contents.replace("minifyEnabled = true", 'minifyEnabled = name != "debug"', 1)
           android_contents = android_contents.replace("shrinkResources = true", 'shrinkResources = name != "debug"', 1)
+          android_contents = android_contents.replace("minSdkVersion 21", "minSdkVersion 24", 1)
           android_build.write_text(android_contents)
           PY
 
@@ -149,7 +152,9 @@ jobs:
           grep -qxF 'assets/sprites/sprites.aatls' "$RUNNER_TEMP/mindustry-apk-contents.txt"
           grep -qxF 'assets/sprites/fallback/sprites.aatls' "$RUNNER_TEMP/mindustry-apk-contents.txt"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose android-port/Mindustry-Android-v160.8.apk
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging android-port/Mindustry-Android-v160.8.apk | grep "name='io.anuke.mindustry'"
+          badging="$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging android-port/Mindustry-Android-v160.8.apk)"
+          printf '%s\n' "$badging" | grep -F "name='io.anuke.mindustry'"
+          printf '%s\n' "$badging" | grep -F "sdkVersion:'24'"
           (cd android-port && sha256sum Mindustry-Android-v160.8.apk > Mindustry-Android-v160.8.apk.sha256)
           ls -lh android-port/Mindustry-Android-v160.8.apk android-port/Mindustry-Android-v160.8.apk.sha256
 
