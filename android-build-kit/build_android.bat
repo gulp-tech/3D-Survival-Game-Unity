@@ -95,6 +95,12 @@ if not defined UNITY (
     if exist "!INSTALL!\Editor\Unity.exe" (
         set "UNITY=!INSTALL!\Editor\Unity.exe"
         call :log "Unity ustanovlena: !UNITY!"
+    ) else (
+        call :log "ERROR: Unity ne ustanovilas avtomaticheski."
+        call :log "Skachay vruchnuyu UnitySetup64-2020.3.35f1.exe i Android Support i zapusti ih s /S /D=C:\Unity\2020.3.35f1"
+        call :log "Editor: https://download.unity3d.com/download_unity/18e4db7a9996/Windows64EditorInstaller/UnitySetup64-2020.3.35f1.exe"
+        call :log "Android: https://download.unity3d.com/download_unity/18e4db7a9996/TargetSupportInstaller/UnitySetup-Android-Support-for-Editor-2020.3.35f1.exe"
+        goto :fail
     )
 )
 
