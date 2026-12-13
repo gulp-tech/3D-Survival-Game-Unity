@@ -151,9 +151,12 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f android-port/Mindustry-Android-v160.8.apk
           git add android-port/Mindustry-Android-v160.8.apk.sha256
+          if [ -f android-port/build-logs/gradle-build.log ]; then
+            git rm android-port/build-logs/gradle-build.log
+          fi
           if git diff --cached --quiet; then
             echo "The current branch already contains this APK."
             exit 0
           fi
-          git commit -m "Add Mindustry v160.8 Android APK [skip ci]"
+          git commit -m "Publish Mindustry v160.8 Android APK [skip ci]"
           git push origin "HEAD:${GITHUB_REF_NAME}"
