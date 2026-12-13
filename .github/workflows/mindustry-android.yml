@@ -1,0 +1,86 @@
+name: Build Mindustry Android Port
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - arena/831a56bd-3d-survival-game-unity
+    paths:
+      - .github/workflows/mindustry-android.yml
+      - android-port/pc-game/**
+
+permissions:
+  contents: write
+
+jobs:
+  build-mindustry:
+    name: Build Mindustry v160.8 for Android
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out this port's build files
+        uses: actions/checkout@v5
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Use the Android SDK preinstalled on the runner
+        run: |
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          sdkmanager="$sdk_root/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$sdkmanager" ]; then
+            sdkmanager="$(find "$sdk_root/cmdline-tools" -type f -name sdkmanager -print -quit 2>/dev/null)"
+          fi
+          if [ -z "$sdkmanager" ] || [ ! -x "$sdkmanager" ]; then
+            echo "::error::Android SDK command-line tools were not found under $sdk_root."
+            exit 1
+          fi
+          echo "ANDROID_HOME=$sdk_root" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk_root" >> "$GITHUB_ENV"
+          set +o pipefail
+          yes | "$sdkmanager" --licenses
+          set -o pipefail
+          "$sdkmanager" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Download the upstream PC game source
+        run: git clone --depth 1 --branch v160.8 https://github.com/Anuken/Mindustry.git "$RUNNER_TEMP/Mindustry"
+
+      - name: Build upstream Android app from source
+        working-directory: ${{ runner.temp }}/Mindustry
+        run: ./gradlew --no-daemon --stacktrace android:assembleDebug -PnoLocalArc -Pbuildversion=160.8
+
+      - name: Prepare APK and checksum
+        run: |
+          apk="$(find "$RUNNER_TEMP/Mindustry/android/build/outputs/apk/debug" -type f -name '*.apk' -print -quit)"
+          if [ -z "$apk" ]; then
+            echo "::error::Mindustry Gradle build completed without producing a debug APK."
+            exit 1
+          fi
+          cp "$apk" android-port/Mindustry-Android-v160.8.apk
+          (cd android-port && sha256sum Mindustry-Android-v160.8.apk > Mindustry-Android-v160.8.apk.sha256)
+          ls -lh android-port/Mindustry-Android-v160.8.apk android-port/Mindustry-Android-v160.8.apk.sha256
+
+      - name: Upload the installable APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mindustry-Android-v160.8
+          path: |
+            android-port/Mindustry-Android-v160.8.apk
+            android-port/Mindustry-Android-v160.8.apk.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Keep the APK on the current branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f android-port/Mindustry-Android-v160.8.apk
+          git add android-port/Mindustry-Android-v160.8.apk.sha256
+          if git diff --cached --quiet; then
+            echo "The current branch already contains this APK."
+            exit 0
+          fi
+          git commit -m "Add Mindustry v160.8 Android APK [skip ci]"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
