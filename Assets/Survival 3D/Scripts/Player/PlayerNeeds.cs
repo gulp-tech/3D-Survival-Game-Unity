@@ -106,8 +106,11 @@ public class PlayerNeeds : MonoBehaviour,IDamagable
     public void Die()
     {
         FadeScreen4.GetComponent<Animation>().Play("you_died");
-        Cursor.visible = true;
-        Cursor.lockState = CursorLockMode.None;
+        if (!MobileInputManager.IsMobilePlatform)
+        {
+            Cursor.visible = true;
+            Cursor.lockState = CursorLockMode.None;
+        }
         SceneManager.LoadScene("Menu");
         
     }

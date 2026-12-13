@@ -25,7 +25,9 @@ public class PlayerController : MonoBehaviour
 
     void Start()
     {
-        Cursor.lockState = CursorLockMode.Locked;
+        // No cursor to lock on touch devices
+        if (!MobileInputManager.IsMobilePlatform)
+            Cursor.lockState = CursorLockMode.Locked;
     }
     // Start is called before the first frame update
 
@@ -59,7 +61,12 @@ public class PlayerController : MonoBehaviour
 
     private void Move()
     {
-        Vector3 dir = transform.forward * currentMovementInput.y + transform.right * currentMovementInput.x;
+        // Keyboard/gamepad (Input System) + virtual joystick (mobile) combined
+        Vector2 move = currentMovementInput;
+        if (MobileInputManager.instance != null && MobileInputManager.instance.MoveVector.sqrMagnitude > 0.01f)
+            move = MobileInputManager.instance.MoveVector;
+
+        Vector3 dir = transform.forward * move.y + transform.right * move.x;
         dir *= moveSpeed;
         dir.y = rig.velocity.y;
 
@@ -69,13 +76,35 @@ public class PlayerController : MonoBehaviour
 
     private void CameraLook()
     {
+        // Mouse/gamepad look + touch-drag look combined
+        Vector2 look = mouseDelta;
+        if (MobileInputManager.instance != null)
+            look += MobileInputManager.instance.ConsumeLookDelta();
+
         //look up
-        camCurXRot += mouseDelta.y * lookSensitivity;
+        camCurXRot += look.y * lookSensitivity;
         //clamp the max and min look
         camCurXRot = Mathf.Clamp(camCurXRot, minXLook, maxXLook);
         cameraContainer.localEulerAngles = new Vector3(-camCurXRot, 0, 0);
-        transform.eulerAngles += new Vector3(0, mouseDelta.x * lookSensitivity, 0);
+        transform.eulerAngles += new Vector3(0, look.x * lookSensitivity, 0);
 
+    }
+
+    // ---- Mobile API (called by MobileControlsUI buttons) ----
+    public void TouchJump()
+    {
+        if (isGrounded())
+            rig.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
+    }
+
+    public void TouchMove(Vector2 v)
+    {
+        currentMovementInput = v;
+    }
+
+    public void TouchLook(Vector2 delta)
+    {
+        mouseDelta += delta;
     }
 
     public void OnLookInput(InputAction.CallbackContext context)
@@ -146,8 +175,9 @@ public class PlayerController : MonoBehaviour
 
     public void ToggleCursor(bool toggle)
     {
-        //if the cursor is locked set it to none otherwise set the cursor to lock mode
-        Cursor.lockState = toggle ? CursorLockMode.None : CursorLockMode.Locked;
+        // On mobile there is no cursor — only gate camera look while UI is open
+        if (!MobileInputManager.IsMobilePlatform)
+            Cursor.lockState = toggle ? CursorLockMode.None : CursorLockMode.Locked;
         //can look set to opposite of toggle
         canLook = !toggle;
     }

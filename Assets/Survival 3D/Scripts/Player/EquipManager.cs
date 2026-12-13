@@ -35,6 +35,19 @@ public class EquipManager : MonoBehaviour
         }
     }
 
+    // ---- Mobile API (called by MobileControlsUI) ----
+    public void Attack()
+    {
+        if (currentEquip != null && controller.canLook == true)
+            currentEquip.OnAttackInput();
+    }
+
+    public void AltAttack()
+    {
+        if (currentEquip != null && controller.canLook == true)
+            currentEquip.OnAltAttackInput();
+    }
+
     public void EquipNewItem(ItemDatabase item)
     {
         UnEquipItem();

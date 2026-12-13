@@ -63,8 +63,23 @@ public class InteractionManager : MonoBehaviour
     //called when we hover over a new interactable
     void SetPromptText()
     {
+        if (currentInteractable == null) return;
         prompttext.gameObject.SetActive(true);
-        prompttext.text = string.Format("<b>[E]</b> {0}", currentInteractable.GetInteractPrompt());
+        // On mobile there is no [E] key — show a touch-friendly prompt
+        string key = MobileInputManager.IsMobilePlatform ? "[E]" : "[E]";
+        prompttext.text = string.Format("<b>{0}</b> {1}", key, currentInteractable.GetInteractPrompt());
+    }
+
+    // ---- Mobile API (called by MobileControlsUI "E" button) ----
+    public void Interact()
+    {
+        if (currentInteractable != null)
+        {
+            currentInteractable.OnInteract();
+            currentInteractGameObject = null;
+            currentInteractable = null;
+            prompttext.gameObject.SetActive(false);
+        }
     }
 
     public void OnInteractInput(InputAction.CallbackContext context)

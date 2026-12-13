@@ -60,6 +60,14 @@ Open the cloned repository in unity.
  Interact:&nbsp;&nbsp; "E". <br>
  Attack or Gather:&nbsp;&nbsp; Left Mouse Click button.
 	
+### Mobile (Android / iOS) :
+ The game is fully ported for touch. See **MOBILE_BUILD.md** for build steps.
+ On phones it runs in landscape with an auto-generated on-screen UI:
+ - **Left side** : virtual joystick to move.
+ - **Right side (drag)** : look / camera.
+ - **ATK** : attack / gather / place building.
+ - **ALT** : alternate action / cancel building.
+ - **E** : interact, **JUMP** : jump, **INV** : inventory, **ROT** : rotate while building.
 ### Gameplays :
 	
 #### Inventory System :	

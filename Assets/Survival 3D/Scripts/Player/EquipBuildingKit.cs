@@ -128,6 +128,19 @@ public class EquipBuildingKit : Equip
         }    
     }
 
+    // ---- Mobile API ----
+    /// <summary>True while a building recipe is being placed (mobile ROTATE button visible).</summary>
+    public bool IsBuilding => curRecipe != null;
+
+    /// <summary>Rotate the current building preview 45° per tap (mobile ROTATE button).</summary>
+    public void TouchRotate()
+    {
+        curYRot += 45f;
+        if (curYRot >= 360f) curYRot = 0f;
+        if (currentBuildingPreview != null)
+            currentBuildingPreview.transform.Rotate(new Vector3(0, 45f, 0), Space.Self);
+    }
+
     void OnDestroy ()
     {
         if (currentBuildingPreview != null)
