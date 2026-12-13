@@ -29,6 +29,12 @@ jobs:
           restore-keys: |
             Library-Android-
 
+      - name: Activate Unity (Personal license via email/password)
+        uses: game-ci/unity-activate@v2
+        with:
+          username: ${{ inputs.unity_email }}
+          password: ${{ inputs.unity_password }}
+
       - name: Build Android APK
         uses: game-ci/unity-builder@v4
         env:
@@ -41,6 +47,7 @@ jobs:
           buildName: 3D-Survival-Game
           versioning: None
           allowDirtyBuild: true
+          skipActivation: true
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
