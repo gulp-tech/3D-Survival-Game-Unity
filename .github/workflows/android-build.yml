@@ -10,8 +10,7 @@ jobs:
     name: Build Unity Android
     runs-on: ubuntu-latest
     steps:
-      # 1) Check out the project (LFS assets included)
-      - name: Checkout
+      - name: Checkout (with LFS)
         uses: actions/checkout@v4
         with:
           lfs: true
@@ -24,33 +23,24 @@ jobs:
           restore-keys: |
             Library-Android-
 
-      # 2) Activate Unity using your license (set UNITY_LICENSE secret in repo settings)
-      - name: Activate Unity
-        uses: game-ci/unity-activate@v2
-        env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-
-      # 3) Build the Android player -> APK
-      - name: Build Android
+      - name: Build Android APK
         uses: game-ci/unity-builder@v4
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
+          unityVersion: 2020.3.35f1
           targetPlatform: Android
+          buildMethod: ''
+          allowDirtyBuild: true
           androidAppBundle: false
-          androidKeystoreName: user.keystore
-          androidKeystoreBase64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          androidKeystorePass: ${{ secrets.ANDROID_KEYSTORE_PASS }}
-          androidKeyaliasName: ${{ secrets.ANDROID_KEYALIAS_NAME }}
-          androidKeyaliasPass: ${{ secrets.ANDROID_KEYALIAS_PASS }}
           buildName: 3D-Survival-Game
-          versioning: Semantic
+          versioning: None
 
-      # 4) Upload the APK as a downloadable artifact
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: 3D-Survival-Game-Android
           path: build/Android/*.apk
+          if-no-files-found: warn
