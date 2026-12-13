@@ -39,7 +39,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          apk="android-native/app/build/outputs/apk/debug/app-debug.apk"
+          source_apk="android-native/app/build/outputs/apk/debug/app-debug.apk"
+          apk="android-native/3D-Survival-Mobile.apk"
+          cp "$source_apk" "$apk"
           test -s "$apk"
           sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
           test -n "$sdk"
@@ -52,7 +54,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: 3D-Survival-Mobile-APK
-          path: android-native/app/build/outputs/apk/debug/app-debug.apk
+          path: android-native/3D-Survival-Mobile.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -60,9 +62,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          apk="android-native/app/build/outputs/apk/debug/app-debug.apk"
+          apk="android-native/3D-Survival-Mobile.apk"
           tag="android-mobile-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
-          gh release create "$tag" "$apk#3D-Survival-Mobile.apk" \
+          gh release create "$tag" "$apk" \
             --target "$GITHUB_SHA" \
             --title "3D Survival Mobile APK ${GITHUB_RUN_NUMBER}" \
             --notes "Standalone offline Android mobile adaptation of 3D Survival Game. Landscape, touch controls, gathering, crafting, survival needs, day/night cycle, and hostile wildlife. This APK is built from android-native/ and is not a Unity Editor export."
