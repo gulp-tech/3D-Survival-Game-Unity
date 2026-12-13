@@ -5,22 +5,22 @@ set "PROJECT=%~dp0"
 set "LOG=%~dp0build_bootstrap.log"
 echo [%date% %time%] === 3D Survival Game APK builder start === > "%LOG%"
 
-:: ============================================================================
-::  3D Survival Game (Geriye Dönüş) - Android APK builder for WINDOWS
-::  АВТОНОМНЫЙ: если Unity не найдена - скачает и тихо поставит Unity
-::  2020.3.35f1 + Android Build Support, активирует лицензию и соберёт APK.
-::  Нужен бесплатный Unity ID (email/пароль) - спросим при первом запуске
-::  либо положи их в unity_account.txt (строка 1 = email, строка 2 = пароль).
-::  Логи пишутся в build_bootstrap.log и build_android.log.
-:: ============================================================================
+rem ============================================================================
+rem  3D Survival Game (Geriye Donus) - Android APK builder for WINDOWS
+rem  AVTONOMNYY: esli Unity ne naydena - skachaet i tiho postavit Unity
+rem  2020.3.35f1 + Android Build Support, aktivruet licenziyu i sobirot APK.
+rem  Nuzhen besplatnyy Unity ID (email/parol) - sprosim pri pervom zapuske
+rem  libo polozhi ih v unity_account.txt (stroka 1 = email, stroka 2 = parol).
+rem  Logi pishutsya v build_bootstrap.log i build_android.log.
+rem ============================================================================
 
 echo.
 echo  ============================================================
 echo   3D Survival Game - Android builder
-echo   (лог: build_bootstrap.log  /  build_android.log)
+echo   (log: build_bootstrap.log  /  build_android.log)
 echo  ============================================================
 echo.
-echo  Нажми любую клавишу, чтобы начать сборку...
+echo  Nazhmi lyubuyu klavishu, chtoby nachat sborke...
 pause >nul
 
 set "UNITY="
@@ -31,14 +31,14 @@ set "ANDROID_URL=https://download.unity3d.com/download_unity/18e4db7a9996/Target
 call :log "PROJECT = %PROJECT%"
 call :log "INSTALL = %INSTALL%"
 
-:: 0) Ручной переопределение пути
+rem 0) Ruchnoy pereopredelenie puti
 if exist "%PROJECT%unity_path.txt" (
     set /p UNITY=<"%PROJECT%unity_path.txt"
     if not exist "!UNITY!" set "UNITY="
     call :log "unity_path.txt -> !UNITY!"
 )
 
-:: 1) Поиск уже установленной Unity (без реестра - он ненадёжен в batch)
+rem 1) Poisk uzhe ustanovlennoy Unity
 if not defined UNITY (
     for %%p in (
         "%INSTALL%\Editor\Unity.exe"
@@ -55,7 +55,7 @@ if not defined UNITY (
     )
 )
 
-:: 2) Любая версия в Unity Hub + PATH
+rem 2) Lyubaya versiya v Unity Hub + PATH
 if not defined UNITY (
     set "HUB=%ProgramFiles%\Unity\Hub\Editor"
     if exist "!HUB!" (
@@ -70,9 +70,9 @@ if not defined UNITY (
     for %%i in (Unity.exe) do ( if exist "%%~$PATH:i" ( set "UNITY=%%~$PATH:i" & call :log "found in PATH" ) )
 )
 
-:: 3) НЕ НАЙДЕНО -> скачиваем и ставим сами
+rem 3) NE NAYDENO -> skachivaem i stavim sami
 if not defined UNITY (
-    call :log "Unity не найдена - качаю инсталляторы..."
+    call :log "Unity ne naydena - kachayu installyatory..."
     set "TMPD=%PROJECT%_unity_tmp"
     if not exist "!TMPD!" mkdir "!TMPD!"
 
@@ -80,7 +80,7 @@ if not defined UNITY (
     call :download "!EDITOR_URL!" "!TMPD!\UnitySetup64.exe"
     if not exist "!TMPD!\UnitySetup64.exe" ( call :log "ERROR: editor not downloaded" & goto :fail )
 
-    call :log "install editor (подожди, ~3 ГБ)..."
+    call :log "install editor (podozhdi, ~3 GB)..."
     "!TMPD!\UnitySetup64.exe" /S /D=!INSTALL!
     call :waitfile "!INSTALL!\Editor\Unity.exe" 600
 
@@ -90,17 +90,16 @@ if not defined UNITY (
 
     call :log "install android module..."
     "!TMPD!\AndroidSupport.exe" /S /D=!INSTALL!
-    call :waitfile "!INSTALL!\Editor\Data\PlaybackEngines\AndroidPlayer\UnityEditor.Android.Extensions.dll" 300
 
     if exist "!INSTALL!\Editor\Unity.exe" (
         set "UNITY=!INSTALL!\Editor\Unity.exe"
-        call :log "Unity установлена: !UNITY!"
+        call :log "Unity ustanovlena: !UNITY!"
     )
 )
 
-:: 4) Всё ещё нет -> диалог выбора файла
+rem 4) Vse esche net -> dialog vybora fayla
 if not defined UNITY (
-    call :log "открываю диалог выбора Unity.exe..."
+    call :log "otkryvayu dialog vybora Unity.exe..."
     powershell -NoProfile -Command "Add-Type -AssemblyName System.Windows.Forms; $f=New-Object System.Windows.Forms.OpenFileDialog; $f.Filter='Unity Editor|Unity.exe'; $f.Title='Select Unity.exe'; if($f.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK){ $f.FileName }" > "%TEMP%\unity_picker.txt" 2>nul
     if exist "%TEMP%\unity_picker.txt" (
         set /p UNITY=<"%TEMP%\unity_picker.txt"
@@ -109,64 +108,64 @@ if not defined UNITY (
 )
 
 if not defined UNITY (
-    call :log "FATAL: Unity не найдена"
+    call :log "FATAL: Unity ne naydena"
     goto :fail
 )
 
 echo !UNITY!>"%PROJECT%unity_path.txt"
 call :log "Using Unity: !UNITY!"
 
-:: 5) Активация лицензии (бесплатный Unity ID)
+rem 5) Aktivaciya licenzii (besplatnyy Unity ID)
 set "UEMAIL="
 set "UPASS="
 if exist "%PROJECT%unity_account.txt" (
     for /f "usebackq tokens=*" %%a in ("%PROJECT%unity_account.txt") do (
         if not defined UEMAIL (set "UEMAIL=%%a") else if not defined UPASS (set "UPASS=%%a")
     )
-    call :log "прочитал unity_account.txt"
+    call :log "prochital unity_account.txt"
 ) else (
     set /p UEMAIL=Unity email (Unity ID): 
     set /p UPASS=Unity password: 
 )
-call :log "активация лицензии..."
+call :log "aktivaciya licenzii..."
 "!UNITY!" -batchmode -nographics -username "!UEMAIL!" -password "!UPASS!" -quit >> "%LOG%" 2>&1
 if %errorlevel% neq 0 (
-    call :log "WARN: авто-активация не прошла (код %errorlevel%). Возможно, нужен ручной вход в Unity один раз."
+    call :log "WARN: avto-aktivaciya ne proshla (kod %errorlevel%). Vozmozhno, nuzhen ruchnoy vhod v Unity odin raz."
 ) else (
-    call :log "OK: лицензия активирована"
+    call :log "OK: licenziya aktivirovana"
 )
 echo.
 
-:: 6) Сборка APK
-call :log "СБОРКА APK..."
+rem 6) Sborka APK
+call :log "SBORKA APK..."
 "!UNITY!" -batchmode -quit -nographics -projectPath "%PROJECT%" -executeMethod SurvivalBuild.BuildAndroid -logFile "%PROJECT%build_android.log" -buildTarget Android >> "%LOG%" 2>&1
 
 set "RC=%errorlevel%"
 call :log "build exit code = %RC%"
 echo.
 if %RC% neq 0 (
-    echo [ERROR] Сборка упала (код %RC%). Смотри build_android.log и build_bootstrap.log.
-    echo Частые причины: Android-модуль не доустановился, лицензия не активна, нет интернета.
+    echo [ERROR] Sborga upala (kod %RC%). Smotri build_android.log i build_bootstrap.log.
+    echo Chastye prichiny: Android-modul ne doustanovilsya, licenziya ne aktivna, net interneta.
 ) else (
-    echo [OK] Готово! APK: %PROJECT%Build\Android\3D-Survival-Game.apk
+    echo [OK] Gotovo! APK: %PROJECT%Build\Android\3D-Survival-Game.apk
 )
 echo.
 goto :end
 
 :fail
 echo.
-echo [ERROR] Не удалось найти/скачать Unity.
-echo Проверь интернет, антивирус (он может блокировать скачивание .exe) и права папки.
-echo Лог: build_bootstrap.log
+echo [ERROR] Ne udalos najti/skachat Unity.
+echo Prover internet, antivirus (on mozhet blokirovat skachivanie .exe) i prava papki.
+echo Log: build_bootstrap.log
 goto :end
 
 :end
-echo [done] подробности в build_bootstrap.log
-echo Нажми любую клавишу, чтобы закрыть...
+echo [done] podrobni v build_bootstrap.log
+echo Nazhmi lyubuyu klavishu, chtoby zakryt...
 pause >nul
 exit /b
 
-:: ---------- подпрограммы ----------
+rem ---------- podprogrammy ----------
 :log
 echo %*
 echo %*>>"%LOG%"
