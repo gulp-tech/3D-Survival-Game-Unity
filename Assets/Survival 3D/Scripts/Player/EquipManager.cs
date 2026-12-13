@@ -35,6 +35,40 @@ public class EquipManager : MonoBehaviour
         }
     }
 
+    public bool IsBuildingKitEquipped
+    {
+        get { return currentEquip is EquipBuildingKit; }
+    }
+
+    public bool HasBuildingPreview
+    {
+        get
+        {
+            EquipBuildingKit buildingKit = currentEquip as EquipBuildingKit;
+            return buildingKit != null && buildingKit.HasPreview;
+        }
+    }
+
+    public void AttackFromTouch()
+    {
+        if (currentEquip != null && controller != null && controller.canLook)
+            currentEquip.OnAttackInput();
+    }
+
+    public void AltAttackFromTouch()
+    {
+        // Keep the build menu's close button usable while the cursor/look input is disabled.
+        if (currentEquip != null && controller != null && (controller.canLook || currentEquip is EquipBuildingKit))
+            currentEquip.OnAltAttackInput();
+    }
+
+    public void RotateBuildingFromTouch()
+    {
+        EquipBuildingKit buildingKit = currentEquip as EquipBuildingKit;
+        if (buildingKit != null)
+            buildingKit.RotatePreview();
+    }
+
     public void EquipNewItem(ItemDatabase item)
     {
         UnEquipItem();

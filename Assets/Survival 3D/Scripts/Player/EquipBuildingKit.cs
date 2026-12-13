@@ -1,4 +1,4 @@
-    using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -12,123 +12,157 @@ public class EquipBuildingKit : Equip
     public float placementUpdateRate = 0.03f;
     private float lastPlacementUpdateTime;
     public float placementMaxDistance = 5.0f;
-
     public LayerMask placementLayerMask;
-
     public Vector3 placementPosition;
     private bool canPlace;
     private float curYRot;
-
     public float rotateSpeed = 180.0f;
 
     private Camera cam;
     public static EquipBuildingKit instance;
-    
 
-    void Awake ()
+    public bool HasPreview
+    {
+        get { return currentBuildingPreview != null; }
+    }
+
+    void Awake()
     {
         instance = this;
         cam = Camera.main;
     }
 
-    void Start ()
+    void Start()
     {
-        buildingWindow = FindObjectOfType<BuildingWindow>(true).gameObject;
-         
+        BuildingWindow window = FindObjectOfType<BuildingWindow>(true);
+        if (window != null)
+            buildingWindow = window.gameObject;
     }
 
-    // called when we press the Left Mouse button
     public override void OnAttackInput()
     {
-        if(curRecipe == null || currentBuildingPreview == null || !canPlace)
+        if (curRecipe == null || currentBuildingPreview == null || !canPlace)
             return;
+
+        // Recheck costs at placement time; the inventory may have changed since the recipe was chosen.
+        for (int i = 0; i < curRecipe.cost.Length; i++)
+        {
+            if (!Inventory.instance.HasItems(curRecipe.cost[i].item, curRecipe.cost[i].quantity))
+                return;
+        }
 
         Instantiate(curRecipe.spawnPrefab, currentBuildingPreview.transform.position, currentBuildingPreview.transform.rotation);
 
-        for(int x = 0; x < curRecipe.cost.Length; x++)
+        for (int i = 0; i < curRecipe.cost.Length; i++)
         {
-            for(int y = 0; y < curRecipe.cost[x].quantity; y++)
-            {
-                Inventory.instance.RemoveItem(curRecipe.cost[x].item);
-            }
+            for (int j = 0; j < curRecipe.cost[i].quantity; j++)
+                Inventory.instance.RemoveItem(curRecipe.cost[i].item);
         }
 
-        curRecipe = null;
         Destroy(currentBuildingPreview.gameObject);
         currentBuildingPreview = null;
+        curRecipe = null;
         canPlace = false;
-        curYRot = 0;
+        curYRot = 0f;
     }
 
-
-
-    // called when we press the Right Mouse button
     public override void OnAltAttackInput()
     {
-        if (currentBuildingPreview != null)
-            Destroy(currentBuildingPreview.gameObject);
+        if (buildingWindow == null)
+            return;
 
+        // The touch build button doubles as a close button while the recipe window is open.
+        if (buildingWindow.activeSelf)
+        {
+            buildingWindow.SetActive(false);
+            PlayerController.instance.ToggleCursor(false);
+            return;
+        }
+
+        CancelPreview();
         buildingWindow.SetActive(true);
         PlayerController.instance.ToggleCursor(true);
     }
 
-
-
-
-    // called when we select a recipe from the building window
-    public void SetNewBuildingRecipe (BuildingRecipe recipe)
+    public void SetNewBuildingRecipe(BuildingRecipe recipe)
     {
-        curRecipe = recipe;
-        buildingWindow.SetActive(false);
-        PlayerController.instance.ToggleCursor(false);
+        if (recipe == null)
+            return;
 
+        CancelPreview();
+        curRecipe = recipe;
+        if (buildingWindow != null)
+            buildingWindow.SetActive(false);
+        PlayerController.instance.ToggleCursor(false);
         currentBuildingPreview = Instantiate(recipe.previewPrefab).GetComponent<buildingPreview>();
     }
 
-    void Update ()
+    public void RotatePreview()
     {
-        // do we have a recipe selected?
-        if(curRecipe != null && currentBuildingPreview != null && Time.time - lastPlacementUpdateTime > placementUpdateRate)
+        RotatePreviewBy(90f);
+    }
+
+    private void RotatePreviewBy(float degrees)
+    {
+        if (currentBuildingPreview == null)
+            return;
+
+        curYRot = Mathf.Repeat(curYRot + degrees, 360f);
+    }
+
+    private void CancelPreview()
+    {
+        if (currentBuildingPreview != null)
+        {
+            Destroy(currentBuildingPreview.gameObject);
+            currentBuildingPreview = null;
+        }
+        curRecipe = null;
+        canPlace = false;
+        curYRot = 0f;
+    }
+
+    void Update()
+    {
+        if (curRecipe != null && currentBuildingPreview != null && Time.time - lastPlacementUpdateTime > placementUpdateRate)
         {
             lastPlacementUpdateTime = Time.time;
-
-            // shoot a raycast to where we're looking
             Ray ray = cam.ScreenPointToRay(new Vector3(Screen.width / 2, Screen.height / 2, 0));
             RaycastHit hit;
 
-            if(Physics.Raycast(ray, out hit, placementMaxDistance, placementLayerMask))
+            if (Physics.Raycast(ray, out hit, placementMaxDistance, placementLayerMask))
             {
+                placementPosition = hit.point;
                 currentBuildingPreview.transform.position = hit.point;
-                currentBuildingPreview.transform.up = hit.normal;
-                currentBuildingPreview.transform.Rotate(new Vector3(0, curYRot, 0), Space.Self);
+                Quaternion surfaceRotation = Quaternion.FromToRotation(Vector3.up, hit.normal);
+                currentBuildingPreview.transform.rotation = Quaternion.AngleAxis(curYRot, hit.normal) * surfaceRotation;
 
-                if(!currentBuildingPreview.CollidingWithObjects())
+                if (!currentBuildingPreview.CollidingWithObjects())
                 {
-                    if(!canPlace)
+                    if (!canPlace)
                         currentBuildingPreview.CanPlace();
-
                     canPlace = true;
                 }
                 else
                 {
-                    if(canPlace)
+                    if (canPlace)
                         currentBuildingPreview.CannotPlace();
-
                     canPlace = false;
                 }
             }
+            else
+            {
+                if (canPlace)
+                    currentBuildingPreview.CannotPlace();
+                canPlace = false;
+            }
         }
 
-        if(Keyboard.current.rKey.isPressed)
-        {
-            curYRot += rotateSpeed * Time.deltaTime;
-
-            if(curYRot > 360.0f)
-                curYRot = 0.0f;
-        }    
+        if (Keyboard.current != null && Keyboard.current.rKey.isPressed)
+            RotatePreviewBy(rotateSpeed * Time.deltaTime);
     }
 
-    void OnDestroy ()
+    void OnDestroy()
     {
         if (currentBuildingPreview != null)
             Destroy(currentBuildingPreview.gameObject);

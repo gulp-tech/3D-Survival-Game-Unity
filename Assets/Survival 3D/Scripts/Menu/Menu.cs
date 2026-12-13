@@ -37,7 +37,16 @@ public class Menu : MonoBehaviour
     // Start is called before the first frame update
     void Start()
     {
-        
+        if (!Application.isMobilePlatform)
+            return;
+
+        Screen.orientation = ScreenOrientation.LandscapeRight;
+        CanvasScaler[] canvasScalers = FindObjectsOfType<CanvasScaler>();
+        for (int i = 0; i < canvasScalers.Length; i++)
+        {
+            if (canvasScalers[i].uiScaleMode == CanvasScaler.ScaleMode.ScaleWithScreenSize)
+                canvasScalers[i].matchWidthOrHeight = 1f;
+        }
     }
 
     // Update is called once per frame

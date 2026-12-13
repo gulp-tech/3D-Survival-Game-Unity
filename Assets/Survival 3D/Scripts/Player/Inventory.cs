@@ -2,11 +2,9 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using TMPro;
-using UnityEditor;
 using UnityEngine.UI;
 using UnityEngine.InputSystem;
 using UnityEngine.Events;
-using UnityEngine.PlayerLoop;
 
 public class Inventory : MonoBehaviour
 {

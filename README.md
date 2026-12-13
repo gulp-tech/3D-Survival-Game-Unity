@@ -50,8 +50,13 @@ Open the cloned repository in unity.
  With UnityHub opened click **ADD**<br>
  Select the project directory<br>
  Wait unity setup your project <br>
- This project also uses URP. <br>
- You need to add Universal RP in unity package manager.
+ This project uses URP and the required Unity packages are listed in `Packages/manifest.json`; allow Package Manager to resolve them when opening the project.
+
+### Android phone port :
+
+The Android build runs in landscape and creates touch controls at runtime: a left virtual joystick, right-side drag-to-look area, Jump, Attack/Place, Use, Build/Rotate, Inventory, and Pause buttons. The touch controls respect the device safe area, the existing canvases scale for landscape displays, and the Android quality profile lowers expensive shadows and multisampling.
+
+To build locally, use Unity 2020.3.35f1 with Android Build Support (SDK, NDK, and OpenJDK), let Package Manager resolve `Packages/manifest.json`, then build the enabled Menu and Game scenes for Android. The GitHub Actions workflow at `.github/workflows/android-build.yml` builds an APK and publishes a prerelease; it needs either an Actions secret named `UNITY_LICENSE` or both `UNITY_EMAIL` and `UNITY_PASSWORD` for Unity activation.
 
 ### Controls :
  Move  :&nbsp;&nbsp; W, A, S, D or arrow keys. <br>

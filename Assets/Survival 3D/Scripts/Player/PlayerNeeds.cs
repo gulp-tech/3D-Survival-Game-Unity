@@ -22,6 +22,7 @@ public class PlayerNeeds : MonoBehaviour,IDamagable
     public float thirstHealthdecay;
 
     public UnityEvent onTakeDamage;
+    private bool isDead;
 
     public static PlayerNeeds instance;
 
@@ -105,11 +106,18 @@ public class PlayerNeeds : MonoBehaviour,IDamagable
     
     public void Die()
     {
+        if (isDead)
+            return;
+
+        isDead = true;
         FadeScreen4.GetComponent<Animation>().Play("you_died");
-        Cursor.visible = true;
-        Cursor.lockState = CursorLockMode.None;
+        if (!Application.isMobilePlatform)
+        {
+            Cursor.visible = true;
+            Cursor.lockState = CursorLockMode.None;
+        }
+        Time.timeScale = 1f;
         SceneManager.LoadScene("Menu");
-        
     }
     
     

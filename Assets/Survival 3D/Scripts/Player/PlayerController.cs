@@ -17,15 +17,18 @@ public class PlayerController : MonoBehaviour
     public float maxXLook;
     private float camCurXRot;
     public float lookSensitivity;
+    [Range(0.02f, 0.4f)] public float touchLookSensitivity = 0.08f;
 
     private Vector2 mouseDelta;
+    private Vector2 touchLookDelta;
 
     [HideInInspector]
     public bool canLook=true;
 
     void Start()
     {
-        Cursor.lockState = CursorLockMode.Locked;
+        if (!Application.isMobilePlatform)
+            Cursor.lockState = CursorLockMode.Locked;
     }
     // Start is called before the first frame update
 
@@ -38,6 +41,8 @@ public class PlayerController : MonoBehaviour
         rig = GetComponent<Rigidbody>();
 
         instance = this;
+        if (Application.isMobilePlatform && GetComponent<MobileTouchControls>() == null)
+            gameObject.AddComponent<MobileTouchControls>();
     }
 
 
@@ -50,16 +55,19 @@ public class PlayerController : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (canLook == true)
-        {
+        if (canLook)
             CameraLook();
-        }
-        
+
+        // Input System pointer deltas are frame-local. Clearing here also prevents a touch drag
+        // from applying the same movement repeatedly on every LateUpdate.
+        mouseDelta = Vector2.zero;
+        touchLookDelta = Vector2.zero;
     }
 
     private void Move()
     {
-        Vector3 dir = transform.forward * currentMovementInput.y + transform.right * currentMovementInput.x;
+        Vector2 movement = Vector2.ClampMagnitude(currentMovementInput, 1f);
+        Vector3 dir = transform.forward * movement.y + transform.right * movement.x;
         dir *= moveSpeed;
         dir.y = rig.velocity.y;
 
@@ -69,18 +77,27 @@ public class PlayerController : MonoBehaviour
 
     private void CameraLook()
     {
-        //look up
-        camCurXRot += mouseDelta.y * lookSensitivity;
-        //clamp the max and min look
+        Vector2 lookDelta = mouseDelta * lookSensitivity + touchLookDelta * touchLookSensitivity;
+        camCurXRot += lookDelta.y;
         camCurXRot = Mathf.Clamp(camCurXRot, minXLook, maxXLook);
         cameraContainer.localEulerAngles = new Vector3(-camCurXRot, 0, 0);
-        transform.eulerAngles += new Vector3(0, mouseDelta.x * lookSensitivity, 0);
-
+        transform.eulerAngles += new Vector3(0, lookDelta.x, 0);
     }
 
     public void OnLookInput(InputAction.CallbackContext context)
     {
         mouseDelta = context.ReadValue<Vector2>();
+    }
+
+    public void SetMobileMoveInput(Vector2 movement)
+    {
+        currentMovementInput = Vector2.ClampMagnitude(movement, 1f);
+    }
+
+    public void AddTouchLookDelta(Vector2 delta)
+    {
+        if (canLook)
+            touchLookDelta += delta;
     }
 
     public void OnMoveInput(InputAction.CallbackContext context)
@@ -101,17 +118,14 @@ public class PlayerController : MonoBehaviour
 
     public void OnJumpInput(InputAction.CallbackContext context)
     {
-        //space basarsak..
         if (context.phase == InputActionPhase.Started)
-        {
-            //yerde miyiz? ground layer
-            if (isGrounded())
-            {
-                //zıpla
-                rig.AddForce(Vector3.up*jumpForce, ForceMode.Impulse);
-                
-            }
-        }
+            TryJump();
+    }
+
+    public void TryJump()
+    {
+        if (isGrounded())
+            rig.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
     }
 
     bool isGrounded()
@@ -146,9 +160,9 @@ public class PlayerController : MonoBehaviour
 
     public void ToggleCursor(bool toggle)
     {
-        //if the cursor is locked set it to none otherwise set the cursor to lock mode
-        Cursor.lockState = toggle ? CursorLockMode.None : CursorLockMode.Locked;
-        //can look set to opposite of toggle
+        if (!Application.isMobilePlatform)
+            Cursor.lockState = toggle ? CursorLockMode.None : CursorLockMode.Locked;
+
         canLook = !toggle;
     }
 }
