@@ -1,0 +1,394 @@
+{
+  "164b3774d77b": {
+    "id": "164b3774d77b",
+    "src": "Assets/Survival 3D/Items/Axe.fbx",
+    "file": "models/164b3774d77b.glb",
+    "format": "glb"
+  },
+  "7c1d1aeb8faa": {
+    "id": "7c1d1aeb8faa",
+    "src": "Assets/Survival 3D/Items/Banana.fbx",
+    "file": "models/7c1d1aeb8faa.glb",
+    "format": "glb"
+  },
+  "453cd5e5eb06": {
+    "id": "453cd5e5eb06",
+    "src": "Assets/Survival 3D/Prefabs/Items/source/ClipBoard.fbx",
+    "file": "models/453cd5e5eb06.glb",
+    "format": "glb"
+  },
+  "fd8927f72900": {
+    "id": "fd8927f72900",
+    "src": "Assets/Survival 3D/Models/Models Beach Prop/Beach_Prop_Coconut_1.obj",
+    "file": "models/fd8927f72900.obj",
+    "format": "obj",
+    "mtl": "fd8927f72900.mtl"
+  },
+  "221541e0cd78": {
+    "id": "221541e0cd78",
+    "src": "Assets/Survival 3D/Items/Iron.fbx",
+    "file": "models/221541e0cd78.glb",
+    "format": "glb"
+  },
+  "2dcc3e94b968": {
+    "id": "2dcc3e94b968",
+    "src": "Assets/Survival 3D/Items/Wood.fbx",
+    "file": "models/2dcc3e94b968.glb",
+    "format": "glb"
+  },
+  "8574581ec415": {
+    "id": "8574581ec415",
+    "src": "Assets/Survival 3D/Models/Meat_01.fbx",
+    "file": "models/8574581ec415.glb",
+    "format": "glb"
+  },
+  "cee4deb4d14e": {
+    "id": "cee4deb4d14e",
+    "src": "Assets/Survival 3D/Models/Orange_01.fbx",
+    "file": "models/cee4deb4d14e.glb",
+    "format": "glb"
+  },
+  "41de86f1fdc5": {
+    "id": "41de86f1fdc5",
+    "src": "Assets/Survival 3D/Items/Tool Set/Models/PickAxeV1.fbx",
+    "file": "models/41de86f1fdc5.glb",
+    "format": "glb"
+  },
+  "6cda26c957ff": {
+    "id": "6cda26c957ff",
+    "src": "Assets/Survival 3D/Items/Stone.fbx",
+    "file": "models/6cda26c957ff.glb",
+    "format": "glb"
+  },
+  "e5f785db621f": {
+    "id": "e5f785db621f",
+    "src": "Assets/Survival 3D/Items/Sword.fbx",
+    "file": "models/e5f785db621f.glb",
+    "format": "glb"
+  },
+  "78b2f8ea5a29": {
+    "id": "78b2f8ea5a29",
+    "src": "Assets/Survival 3D/Building/Models/Buildings/Bed.fbx",
+    "file": "models/78b2f8ea5a29.glb",
+    "format": "glb"
+  },
+  "186bca25b776": {
+    "id": "186bca25b776",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Rocks Pack/Bonus Assets/Meshes/Fireplace/Fireplace_Burn_m_01.fbx",
+    "file": "models/186bca25b776.glb",
+    "format": "glb"
+  },
+  "75d0bdaaf988": {
+    "id": "75d0bdaaf988",
+    "src": "Assets/Survival 3D/HUD Models/Models/FBX format/workbench.fbx",
+    "file": "models/75d0bdaaf988.glb",
+    "format": "glb"
+  },
+  "03a8ba28540d": {
+    "id": "03a8ba28540d",
+    "src": "Assets/Survival 3D/Building/Models/Buildings/Shelter.fbx",
+    "file": "models/03a8ba28540d.glb",
+    "format": "glb"
+  },
+  "74ea6ca0bcde": {
+    "id": "74ea6ca0bcde",
+    "src": "Assets/Survival 3D/HUD Models/Models/FBX format/tentClosed.fbx",
+    "file": "models/74ea6ca0bcde.glb",
+    "format": "glb"
+  },
+  "85d430c8f06c": {
+    "id": "85d430c8f06c",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Vegetation Pack/Bonus Assets/Meshes/Water/Water_m_01.fbx",
+    "file": "models/85d430c8f06c.glb",
+    "format": "glb"
+  },
+  "e62b02d3e7af": {
+    "id": "e62b02d3e7af",
+    "src": "Assets/Survival 3D/Models/Models Beach Prop/Beach_Prop_Tree_Palm_2.obj",
+    "file": "models/e62b02d3e7af.obj",
+    "format": "obj",
+    "mtl": "e62b02d3e7af.mtl"
+  },
+  "eafda58c5065": {
+    "id": "eafda58c5065",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Modular Terrain Pack/Terrain_Assets/Meshes/Mountains/CPT/LOD/L/CPT_Mountain_L_a_08_LOD.fbx",
+    "file": "models/eafda58c5065.glb",
+    "format": "glb"
+  },
+  "4f8fa620bda9": {
+    "id": "4f8fa620bda9",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Trees Pack/Tree Assets/Meshes/Trees/No_Bottoms_LOD/Apple Trees/Apple_Tree_Apples_m_02_LOD.fbx",
+    "file": "models/4f8fa620bda9.glb",
+    "format": "glb"
+  },
+  "f05fa0a8012e": {
+    "id": "f05fa0a8012e",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Modular Terrain Pack/Terrain_Assets/Meshes/Mountains/CPT/LOD/L/CPT_Mountain_L_a_10_LOD.fbx",
+    "file": "models/f05fa0a8012e.glb",
+    "format": "glb"
+  },
+  "e38b80d435df": {
+    "id": "e38b80d435df",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Modular Terrain Pack/Terrain_Assets/Meshes/Mountains/CPT/LOD/L/CPT_Mountain_L_a_07_LOD.fbx",
+    "file": "models/e38b80d435df.glb",
+    "format": "glb"
+  },
+  "b5d94791ac7d": {
+    "id": "b5d94791ac7d",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Rocks Pack/Rock Assets/Meshes/2 Color/Stonehenge/Stonehenge_2C_04.fbx",
+    "file": "models/b5d94791ac7d.glb",
+    "format": "glb"
+  },
+  "785913b6641d": {
+    "id": "785913b6641d",
+    "src": "Assets/Survival 3D/Animations/Animals/Rabbit Animations/Rabbit_Idle.fbx",
+    "file": "models/785913b6641d.glb",
+    "format": "glb"
+  },
+  "28ac500c73c1": {
+    "id": "28ac500c73c1",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Modular Terrain Pack/Terrain_Assets/Meshes/Mountains/CPT/LOD/L/CPT_Mountain_L_a_14_LOD.fbx",
+    "file": "models/28ac500c73c1.glb",
+    "format": "glb"
+  },
+  "be804751a9b6": {
+    "id": "be804751a9b6",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Trees Pack/Tree Assets/Meshes/Trees/No_Bottoms_LOD/Acacia Trees/Acacia_Tree_l_01_LOD.fbx",
+    "file": "models/be804751a9b6.glb",
+    "format": "glb"
+  },
+  "0f118ab7d5cb": {
+    "id": "0f118ab7d5cb",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Trees Pack/Tree Assets/Meshes/Trees/No_Bottoms_LOD/Oak Trees/Oak_Tree_m_04_LOD.fbx",
+    "file": "models/0f118ab7d5cb.glb",
+    "format": "glb"
+  },
+  "f9abc3512bb7": {
+    "id": "f9abc3512bb7",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Rocks Pack/Rock Assets/Meshes/1 Color/Round_Rocks/Rock_Round_m_05.fbx",
+    "file": "models/f9abc3512bb7.glb",
+    "format": "glb"
+  },
+  "48a1f40ee05d": {
+    "id": "48a1f40ee05d",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Modular Terrain Pack/Terrain_Assets/Meshes/Mountains/CPT/LOD/L/CPT_Mountain_L_a_04_LOD.fbx",
+    "file": "models/48a1f40ee05d.glb",
+    "format": "glb"
+  },
+  "4675486333f9": {
+    "id": "4675486333f9",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Trees Pack/Tree Assets/Meshes/Trees/No_Bottoms_LOD/Oak Trees/Oak_Tree_l_03_LOD.fbx",
+    "file": "models/4675486333f9.glb",
+    "format": "glb"
+  },
+  "3a7952f32f2e": {
+    "id": "3a7952f32f2e",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Trees Pack/Tree Assets/Meshes/Trees/No_Bottoms_LOD/Birch Trees/Birch_Tree_l_01_LOD.fbx",
+    "file": "models/3a7952f32f2e.glb",
+    "format": "glb"
+  },
+  "a9bfb29aee6d": {
+    "id": "a9bfb29aee6d",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Rocks Pack/Rock Assets/Meshes/1 Color/Round_Rocks/Rocks_Round_l_02.fbx",
+    "file": "models/a9bfb29aee6d.glb",
+    "format": "glb"
+  },
+  "c210166242cf": {
+    "id": "c210166242cf",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Modular Terrain Pack/Terrain_Assets/Meshes/Water/Water_H_a_01.fbx",
+    "file": "models/c210166242cf.glb",
+    "format": "glb"
+  },
+  "ff112b94b2aa": {
+    "id": "ff112b94b2aa",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Modular Terrain Pack/Terrain_Assets/Meshes/Islands/CPT/LOD/H/CPT_Island_H_a_06_LOD.fbx",
+    "file": "models/ff112b94b2aa.glb",
+    "format": "glb"
+  },
+  "ccf4b2d7d260": {
+    "id": "ccf4b2d7d260",
+    "src": "Assets/Survival 3D/Animations/Zombie/Models/characterMedium.fbx",
+    "file": "models/ccf4b2d7d260.glb",
+    "format": "glb"
+  },
+  "d0a784e2b7ba": {
+    "id": "d0a784e2b7ba",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Modular Terrain Pack/Terrain_Assets/Meshes/Islands/CPT/LOD/H/CPT_Island_H_c1_04_LOD.fbx",
+    "file": "models/d0a784e2b7ba.glb",
+    "format": "glb"
+  },
+  "bd639a6da139": {
+    "id": "bd639a6da139",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Modular Terrain Pack/Terrain_Assets/Meshes/Islands/CPT/LOD/M/CPT_Island_M_c_04_LOD.fbx",
+    "file": "models/bd639a6da139.glb",
+    "format": "glb"
+  },
+  "112e99d5cac6": {
+    "id": "112e99d5cac6",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Modular Terrain Pack/Terrain_Assets/Meshes/Mountains/CPT/LOD/L/CPT_Mountain_L_a_16_LOD.fbx",
+    "file": "models/112e99d5cac6.glb",
+    "format": "glb"
+  },
+  "8c135ec8840b": {
+    "id": "8c135ec8840b",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Modular Terrain Pack/Terrain_Assets/Meshes/Mountains/CPT/LOD/L/CPT_Mountain_L_a_01_LOD.fbx",
+    "file": "models/8c135ec8840b.glb",
+    "format": "glb"
+  },
+  "c20a60870941": {
+    "id": "c20a60870941",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Trees Pack/Tree Assets/Meshes/Trees/No_Bottoms_LOD/Oak Trees/Oak_Tree_m_08_LOD.fbx",
+    "file": "models/c20a60870941.glb",
+    "format": "glb"
+  },
+  "c30295f14082": {
+    "id": "c30295f14082",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Modular Terrain Pack/Terrain_Assets/Meshes/Islands/CPT/LOD/H/CPT_Island_H_c_02_LOD.fbx",
+    "file": "models/c30295f14082.glb",
+    "format": "glb"
+  },
+  "819ad9b821bf": {
+    "id": "819ad9b821bf",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Modular Terrain Pack/Terrain_Assets/Meshes/Islands/CPT/LOD/H/CPT_Island_H_c_07_LOD.fbx",
+    "file": "models/819ad9b821bf.glb",
+    "format": "glb"
+  },
+  "9927e60bc91a": {
+    "id": "9927e60bc91a",
+    "src": "Assets/Survival 3D/Animations/Animals/Wolf Animations/Wolf.fbx",
+    "file": "models/9927e60bc91a.glb",
+    "format": "glb"
+  },
+  "caa02fbdccc2": {
+    "id": "caa02fbdccc2",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Modular Terrain Pack/Terrain_Assets/Meshes/Mountains/CPT/LOD/L/CPT_Mountain_L_b_20_LOD.fbx",
+    "file": "models/caa02fbdccc2.glb",
+    "format": "glb"
+  },
+  "326d2a4a3bbb": {
+    "id": "326d2a4a3bbb",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Modular Terrain Pack/Terrain_Assets/Meshes/Mountains/CPT/LOD/L/CPT_Mountain_L_b_21_LOD.fbx",
+    "file": "models/326d2a4a3bbb.glb",
+    "format": "glb"
+  },
+  "6fcfb6fd49b7": {
+    "id": "6fcfb6fd49b7",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Modular Terrain Pack/Terrain_Assets/Meshes/Islands/CPT/LOD/M/CPT_Island_M_a_03_LOD.fbx",
+    "file": "models/6fcfb6fd49b7.glb",
+    "format": "glb"
+  },
+  "b2911ffb8e65": {
+    "id": "b2911ffb8e65",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Rocks Pack/Rock Assets/Meshes/1 Color/Round_Rocks/Rock_Round_m_15.fbx",
+    "file": "models/b2911ffb8e65.glb",
+    "format": "glb"
+  },
+  "61cf60d02d5d": {
+    "id": "61cf60d02d5d",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Modular Terrain Pack/Terrain_Assets/Meshes/Mountains/CPT/LOD/L/CPT_Mountain_L_b_09_LOD.fbx",
+    "file": "models/61cf60d02d5d.glb",
+    "format": "glb"
+  },
+  "cda46d3b1b01": {
+    "id": "cda46d3b1b01",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Modular Terrain Pack/Terrain_Assets/Meshes/Mountains/CPT/LOD/L/CPT_Mountain_L_a_13_LOD.fbx",
+    "file": "models/cda46d3b1b01.glb",
+    "format": "glb"
+  },
+  "8aa5cf486c67": {
+    "id": "8aa5cf486c67",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Rocks Pack/Rock Assets/Meshes/1 Color/Round_Rocks/Rock_Round_l_05.fbx",
+    "file": "models/8aa5cf486c67.glb",
+    "format": "glb"
+  },
+  "8d3e2f946815": {
+    "id": "8d3e2f946815",
+    "src": "Assets/Survival 3D/Animations/Animals/Bear Animations/Bear.fbx",
+    "file": "models/8d3e2f946815.glb",
+    "format": "glb"
+  },
+  "60c8f813d2c7": {
+    "id": "60c8f813d2c7",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Modular Terrain Pack/Terrain_Assets/Meshes/Islands/CPT/LOD/H/CPT_Island_H_b_05_LOD.fbx",
+    "file": "models/60c8f813d2c7.glb",
+    "format": "glb"
+  },
+  "f27408cabf59": {
+    "id": "f27408cabf59",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Trees Pack/Tree Assets/Meshes/Trees/No_Bottoms_LOD/Acacia Trees/Acacia_Tree_NoLeaves_l_02_LOD.fbx",
+    "file": "models/f27408cabf59.glb",
+    "format": "glb"
+  },
+  "29d0fd235d76": {
+    "id": "29d0fd235d76",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Modular Terrain Pack/Terrain_Assets/Meshes/Mountains/CPT/LOD/L/CPT_Mountain_L_a_06_LOD.fbx",
+    "file": "models/29d0fd235d76.glb",
+    "format": "glb"
+  },
+  "b46fc74d5c6b": {
+    "id": "b46fc74d5c6b",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Rocks Pack/Rock Assets/Meshes/1 Color/Round_Rocks/Rock_Round_l_02.fbx",
+    "file": "models/b46fc74d5c6b.glb",
+    "format": "glb"
+  },
+  "8dd46e3fb0db": {
+    "id": "8dd46e3fb0db",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Modular Terrain Pack/Terrain_Assets/Meshes/Mountains/CPT/LOD/L/CPT_Mountain_L_a_12_LOD.fbx",
+    "file": "models/8dd46e3fb0db.glb",
+    "format": "glb"
+  },
+  "4cf8194807e2": {
+    "id": "4cf8194807e2",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Rocks Pack/Rock Assets/Meshes/1 Color/Round_Rocks/Rock_Round_crk_m_05.fbx",
+    "file": "models/4cf8194807e2.glb",
+    "format": "glb"
+  },
+  "76da3b94b5e0": {
+    "id": "76da3b94b5e0",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Modular Terrain Pack/Terrain_Assets/Meshes/Mountains/CPT/LOD/L/CPT_Mountain_L_a_11_LOD.fbx",
+    "file": "models/76da3b94b5e0.glb",
+    "format": "glb"
+  },
+  "2d23242f7d79": {
+    "id": "2d23242f7d79",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Modular Terrain Pack/Terrain_Assets/Meshes/Mountains/CPT/LOD/L/CPT_Mountain_L_a_44_LOD.fbx",
+    "file": "models/2d23242f7d79.glb",
+    "format": "glb"
+  },
+  "fddc87c59085": {
+    "id": "fddc87c59085",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Rocks Pack/Rock Assets/Meshes/1 Color/Round_Rocks/Rock_Round_l_04.fbx",
+    "file": "models/fddc87c59085.glb",
+    "format": "glb"
+  },
+  "c13d1f451f67": {
+    "id": "c13d1f451f67",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Modular Terrain Pack/Terrain_Assets/Meshes/Islands/CPT/LOD/H/CPT_Island_H_a_02_LOD.fbx",
+    "file": "models/c13d1f451f67.glb",
+    "format": "glb"
+  },
+  "d0742388baf3": {
+    "id": "d0742388baf3",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Modular Terrain Pack/Terrain_Assets/Meshes/Islands/MT/LOD/H/MT_Island_H_a_01_LOD.fbx",
+    "file": "models/d0742388baf3.glb",
+    "format": "glb"
+  },
+  "4f55f6fc54c9": {
+    "id": "4f55f6fc54c9",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Modular Terrain Pack/Terrain_Assets/Meshes/Mountains/CPT/LOD/L/CPT_Mountain_L_b_26_LOD.fbx",
+    "file": "models/4f55f6fc54c9.glb",
+    "format": "glb"
+  },
+  "d7ebddd4f703": {
+    "id": "d7ebddd4f703",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Modular Terrain Pack/Terrain_Assets/Meshes/Islands/CPT/LOD/S/CPT_Island_S_c_03_LOD.fbx",
+    "file": "models/d7ebddd4f703.glb",
+    "format": "glb"
+  },
+  "f7873bc8867c": {
+    "id": "f7873bc8867c",
+    "src": "Assets/Survival 3D/Prefabs/Temp/Low Poly Rocks Pack/Rock Assets/Meshes/1 Color/Round_Rocks/Rock_Round_m_09.fbx",
+    "file": "models/f7873bc8867c.glb",
+    "format": "glb"
+  }
+}

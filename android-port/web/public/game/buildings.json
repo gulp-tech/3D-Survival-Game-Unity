@@ -1,0 +1,179 @@
+[
+  {
+    "key": "bed",
+    "name": "Bed",
+    "cost": [
+      {
+        "item": "log",
+        "quantity": 10
+      },
+      {
+        "item": "stone",
+        "quantity": 4
+      }
+    ],
+    "model": "78b2f8ea5a29",
+    "previewModel": "78b2f8ea5a29",
+    "material": {
+      "texture": null,
+      "color": null,
+      "alphaTest": 0.0
+    },
+    "previewMaterial": {
+      "texture": null,
+      "color": [
+        0.5921568,
+        1.0,
+        0.0,
+        0.6862745
+      ],
+      "alphaTest": 0.0
+    },
+    "source": "Assets/Survival 3D/Building Recipe/Bed.asset"
+  },
+  {
+    "key": "campfire",
+    "name": "Campfire",
+    "cost": [
+      {
+        "item": "log",
+        "quantity": 3
+      },
+      {
+        "item": "stone",
+        "quantity": 1
+      }
+    ],
+    "model": "186bca25b776",
+    "previewModel": "186bca25b776",
+    "material": {
+      "texture": "textures/1b844edac1f4.png",
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "alphaTest": 0.0
+    },
+    "previewMaterial": {
+      "texture": "textures/1b844edac1f4.png",
+      "color": [
+        0.5921568,
+        1.0,
+        0.0,
+        0.6862745
+      ],
+      "alphaTest": 0.0
+    },
+    "source": "Assets/Survival 3D/Building Recipe/Campfire.asset"
+  },
+  {
+    "key": "craft-table",
+    "name": "Craft Table",
+    "cost": [
+      {
+        "item": "log",
+        "quantity": 10
+      },
+      {
+        "item": "stone",
+        "quantity": 8
+      },
+      {
+        "item": "iron",
+        "quantity": 6
+      }
+    ],
+    "model": "75d0bdaaf988",
+    "previewModel": "75d0bdaaf988",
+    "material": {
+      "texture": null,
+      "color": null,
+      "alphaTest": 0.0
+    },
+    "previewMaterial": {
+      "texture": null,
+      "color": [
+        0.5921568,
+        1.0,
+        0.0,
+        0.6862745
+      ],
+      "alphaTest": 0.0
+    },
+    "source": "Assets/Survival 3D/Building Recipe/Craft Table.asset"
+  },
+  {
+    "key": "shelter",
+    "name": "Shelter",
+    "cost": [
+      {
+        "item": "log",
+        "quantity": 28
+      },
+      {
+        "item": "stone",
+        "quantity": 16
+      },
+      {
+        "item": "iron",
+        "quantity": 14
+      }
+    ],
+    "model": "03a8ba28540d",
+    "previewModel": "03a8ba28540d",
+    "material": {
+      "texture": null,
+      "color": null,
+      "alphaTest": 0.0
+    },
+    "previewMaterial": {
+      "texture": null,
+      "color": [
+        0.5921568,
+        1.0,
+        0.0,
+        0.6862745
+      ],
+      "alphaTest": 0.0
+    },
+    "source": "Assets/Survival 3D/Building Recipe/Shelter.asset"
+  },
+  {
+    "key": "tent",
+    "name": "Tent",
+    "cost": [
+      {
+        "item": "log",
+        "quantity": 12
+      },
+      {
+        "item": "stone",
+        "quantity": 8
+      },
+      {
+        "item": "iron",
+        "quantity": 2
+      }
+    ],
+    "model": "74ea6ca0bcde",
+    "previewModel": "74ea6ca0bcde",
+    "material": {
+      "texture": null,
+      "color": null,
+      "alphaTest": 0.0
+    },
+    "previewMaterial": {
+      "texture": null,
+      "color": [
+        0.5921568,
+        1.0,
+        0.0,
+        0.6862745
+      ],
+      "alphaTest": 0.0
+    },
+    "source": "Assets/Survival 3D/Building Recipe/Tent.asset"
+  }
+]

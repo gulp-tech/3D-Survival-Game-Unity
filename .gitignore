@@ -83,6 +83,11 @@ crashlytics-build.properties
 #node
 node_modules
 
+# Generated export/build artifacts.
+__pycache__/
+*.py[cod]
+/Assets/Survival 3D/Prefabs/Items/source/ClipBoard.fbm/
+
 .idea
 .idea/.idea.survival-shooter/.idea
 

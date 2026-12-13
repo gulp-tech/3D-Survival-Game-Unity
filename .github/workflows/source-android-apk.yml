@@ -1,0 +1,76 @@
+name: Build Source-Derived Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - arena/831a56bd-3d-survival-game-unity
+    paths:
+      - .github/workflows/source-android-apk.yml
+      - android-port/web/**
+      - tools/export_android_port.py
+      - Assets/Survival 3D/**
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    name: Package the source-derived game for Android
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out Unity source and exported-game code
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: android-port/web/package-lock.json
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK platform and build tools
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Install web and Capacitor dependencies
+        working-directory: android-port/web
+        run: npm ci --no-audit --no-fund
+
+      - name: Build the source-derived game and install it into the Android shell
+        working-directory: android-port/web
+        run: npm run android:sync
+
+      - name: Build installable debug APK
+        working-directory: android-port/web/android
+        run: ./gradlew --no-daemon --stacktrace assembleDebug
+
+      - name: Prepare APK and checksum
+        working-directory: android-port/web
+        run: |
+          mkdir -p artifacts
+          cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/3D-Survival-Game-Android.apk
+          sha256sum artifacts/3D-Survival-Game-Android.apk > artifacts/SHA256SUMS.txt
+          ls -lh artifacts
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: 3D-Survival-Game-Android-APK
+          path: |
+            android-port/web/artifacts/3D-Survival-Game-Android.apk
+            android-port/web/artifacts/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
