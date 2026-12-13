@@ -47,7 +47,7 @@ jobs:
       - name: Download the upstream PC game source
         run: git clone --depth 1 --branch v160.8 https://github.com/Anuken/Mindustry.git "$RUNNER_TEMP/Mindustry"
 
-      - name: Prefer the Google-hosted Maven Central mirror
+      - name: Prepare upstream sources for the Android build
         working-directory: ${{ runner.temp }}/Mindustry
         run: |
           python3 - <<'PY'
@@ -80,6 +80,14 @@ jobs:
               )
               if replacements:
                   build_file.write_text(contents)
+
+          android_build = source / "android" / "build.gradle"
+          android_contents = android_build.read_text()
+          if "minifyEnabled = true" not in android_contents or "shrinkResources = true" not in android_contents:
+              raise SystemExit("Could not find Mindustry's Android build-type settings to adjust debug minification.")
+          android_contents = android_contents.replace("minifyEnabled = true", 'minifyEnabled = name != "debug"', 1)
+          android_contents = android_contents.replace("shrinkResources = true", 'shrinkResources = name != "debug"', 1)
+          android_build.write_text(android_contents)
           PY
 
       - name: Use a Gradle version supported by Mindustry's Android plugin
