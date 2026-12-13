@@ -82,6 +82,12 @@ jobs:
                   build_file.write_text(contents)
           PY
 
+      - name: Use a Gradle version supported by Mindustry's Android plugin
+        working-directory: ${{ runner.temp }}/Mindustry
+        run: |
+          sed -i 's/gradle-9\.3\.1-bin\.zip/gradle-8.6-bin.zip/' gradle/wrapper/gradle-wrapper.properties
+          grep 'distributionUrl=' gradle/wrapper/gradle-wrapper.properties
+
       - name: Build upstream Android app from source
         id: mindustry-build
         continue-on-error: true
