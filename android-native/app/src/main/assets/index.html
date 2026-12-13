@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#14251d">
+  <title>3D Survival: Mobile</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="three.min.js" defer></script>
+  <script src="game.js" defer></script>
+</head>
+<body>
+  <canvas id="world" aria-label="Трёхмерный мир игры"></canvas>
+
+  <main id="menu" class="screen">
+    <section class="menu-copy">
+      <div class="eyebrow"><span class="eyebrow-line"></span> ПОЛЕВОЙ ДНЕВНИК · 01</div>
+      <h1>3D <span>SURVIVAL</span></h1>
+      <p class="menu-subtitle">Дикая долина не прощает ошибок.<br>Собирай ресурсы. Построй убежище. Доживи до рассвета.</p>
+      <button id="start-button" class="button button-primary"><span>НАЧАТЬ ВЫЖИВАНИЕ</span><b>↗</b></button>
+      <button id="continue-button" class="button button-outline hidden">ПРОДОЛЖИТЬ ПОСЛЕДНЮЮ ИГРУ</button>
+      <div class="menu-hint"><span>◉</span> Работает офлайн · Альбомная ориентация</div>
+    </section>
+    <aside class="menu-side">
+      <div class="side-mark"><span class="mark-dot"></span> NORTH / 47°</div>
+      <div class="side-rule"></div>
+      <div class="side-stat"><strong>03</strong><span>УГРОЗЫ<br>ПОСЛЕ СУМЕРЕК</span></div>
+      <div class="side-stat"><strong>∞</strong><span>МИЛЬ<br>ДИКОЙ ЗЕМЛИ</span></div>
+      <div class="side-note">«Огонь — это время.<br>Вода — это жизнь.»</div>
+      <div class="side-version">МОБИЛЬНАЯ ВЕРСИЯ · 1.0.0</div>
+    </aside>
+  </main>
+
+  <div id="hud" class="hidden">
+    <section class="status-card glass">
+      <div class="status-head"><span id="day-label">ДЕНЬ 01</span><span id="clock-label">08:00</span></div>
+      <div class="need-row"><span class="need-icon health-icon">+</span><div class="need-track"><label>ЗДОРОВЬЕ</label><div class="meter"><i id="health-fill" class="health-fill"></i></div></div><b id="health-value">100</b></div>
+      <div class="need-row"><span class="need-icon food-icon">◇</span><div class="need-track"><label>СЫТОСТЬ</label><div class="meter"><i id="hunger-fill" class="hunger-fill"></i></div></div><b id="hunger-value">100</b></div>
+      <div class="need-row"><span class="need-icon water-icon">◌</span><div class="need-track"><label>ЖАЖДА</label><div class="meter"><i id="thirst-fill" class="thirst-fill"></i></div></div><b id="thirst-value">100</b></div>
+    </section>
+
+    <section class="resource-strip glass" aria-label="Ресурсы">
+      <div><span class="resource-symbol wood-symbol">▰</span><b id="wood-count">0</b><small>ДЕРЕВО</small></div>
+      <div><span class="resource-symbol stone-symbol">◆</span><b id="stone-count">0</b><small>КАМЕНЬ</small></div>
+      <div><span class="resource-symbol berry-symbol">●</span><b id="berry-count">3</b><small>ЯГОДЫ</small></div>
+      <div><span class="resource-symbol meat-symbol">⌁</span><b id="meat-count">0</b><small>МЯСО</small></div>
+    </section>
+
+    <div class="top-actions">
+      <button id="inventory-button" class="icon-button glass" aria-label="Инвентарь"><span>▦</span><small>СУМКА</small></button>
+      <button id="pause-button" class="icon-button glass" aria-label="Пауза"><span>Ⅱ</span><small>ПАУЗА</small></button>
+    </div>
+
+    <div class="center-marker"><span></span></div>
+    <div id="toast" class="toast"></div>
+    <div id="hint" class="hint-pill glass">Найди ресурсы и собери костёр до наступления ночи</div>
+
+    <div id="joystick" class="joystick" aria-label="Джойстик движения">
+      <div class="joy-ring"><div id="joy-knob" class="joy-knob"></div></div>
+      <small>ДВИЖЕНИЕ</small>
+    </div>
+
+    <div id="look-hint" class="look-hint">ПРОВЕДИ, ЧТОБЫ ОСМОТРЕТЬСЯ</div>
+    <div class="action-cluster">
+      <button id="attack-button" class="action-button attack-button"><span class="action-icon">⚔</span><small>УДАР</small></button>
+      <button id="jump-button" class="action-button jump-button"><span class="action-icon">↟</span><small>ПРЫЖОК</small></button>
+      <button id="gather-button" class="action-button gather-button"><span class="gather-icon">＋</span><span id="gather-label">СОБРАТЬ</span></button>
+      <button id="craft-button" class="action-button craft-button"><span class="action-icon">⌂</span><small>КРАФТ</small></button>
+    </div>
+  </div>
+
+  <div id="inventory-panel" class="modal hidden">
+    <section class="panel glass">
+      <header class="panel-header"><div><span class="eyebrow">СНАРЯЖЕНИЕ</span><h2>РЮКЗАК <span>&</span> КРАФТ</h2></div><button class="close-button" data-close="inventory-panel" aria-label="Закрыть">×</button></header>
+      <div class="inventory-summary">
+        <div><span>▰</span><b id="panel-wood">0</b><small>ДЕРЕВО</small></div>
+        <div><span>◆</span><b id="panel-stone">0</b><small>КАМЕНЬ</small></div>
+        <div><span>●</span><b id="panel-berries">3</b><small>ЯГОДЫ</small></div>
+        <div><span>⌁</span><b id="panel-meat">0</b><small>МЯСО</small></div>
+      </div>
+      <div class="panel-columns">
+        <div class="panel-column">
+          <h3>ЗАПАСЫ</h3>
+          <button id="eat-button" class="recipe-button"><span class="recipe-emoji">◉</span><span><b>Съесть ягоды</b><small>Восстановить сытость</small></span><i>ИСПОЛЬЗОВАТЬ</i></button>
+          <button id="eat-meat-button" class="recipe-button"><span class="recipe-emoji">⌁</span><span><b>Съесть мясо</b><small>Восстановить здоровье и сытость</small></span><i>ИСПОЛЬЗОВАТЬ</i></button>
+          <div class="pack-note"><span>✦</span> Подойди к воде и нажми «СОБРАТЬ», чтобы напиться.</div>
+        </div>
+        <div class="panel-column">
+          <h3>РЕЦЕПТЫ</h3>
+          <button id="axe-recipe" class="recipe-button"><span class="recipe-emoji">⚒</span><span><b>Каменный топор</b><small>Быстрее добывает дерево</small></span><i>6 ДР · 3 КМ</i></button>
+          <button id="fire-recipe" class="recipe-button"><span class="recipe-emoji">♨</span><span><b>Костёр</b><small>Согревает и лечит рядом</small></span><i>8 ДР · 5 КМ</i></button>
+          <button id="shelter-recipe" class="recipe-button"><span class="recipe-emoji">⌂</span><span><b>Укрытие</b><small>Твоя безопасная точка</small></span><i>18 ДР · 8 КМ</i></button>
+        </div>
+      </div>
+      <footer class="panel-footer"><span id="tool-status">Инструмент: руки</span><span>СОХРАНЕНИЕ — АВТОМАТИЧЕСКОЕ</span></footer>
+    </section>
+  </div>
+
+  <div id="pause-panel" class="modal hidden">
+    <section class="pause-card glass">
+      <div class="eyebrow">ПЕРЕДЫШКА</div><h2>ПАУЗА</h2><p>Долина никуда не уйдёт. Твой прогресс сохранён.</p>
+      <button id="resume-button" class="button button-primary"><span>ПРОДОЛЖИТЬ</span><b>↗</b></button>
+      <button id="save-menu-button" class="button button-outline">В МЕНЮ · СОХРАНИТЬ</button>
+      <button id="new-run-button" class="text-button">НАЧАТЬ ЗАНОВО</button>
+    </section>
+  </div>
+
+  <div id="death-panel" class="modal hidden">
+    <section class="pause-card death-card glass">
+      <div class="eyebrow">СИГНАЛ ПОТЕРЯН</div><h2>ТЫ НЕ ВЫЖИЛ</h2><p>Дикая долина забрала ещё одну историю.</p>
+      <button id="retry-button" class="button button-primary"><span>ПОПРОБОВАТЬ СНОВА</span><b>↗</b></button>
+      <button id="death-menu-button" class="button button-outline">В МЕНЮ</button>
+    </section>
+  </div>
+
+  <div id="error-panel" class="modal hidden">
+    <section class="pause-card glass"><div class="eyebrow">ОШИБКА ЗАПУСКА</div><h2>НЕ УДАЛОСЬ<br>ЗАПУСТИТЬ МИР</h2><p id="error-message">Устройство не поддерживает WebGL.</p><button class="button button-outline" onclick="location.reload()">ПОВТОРИТЬ</button></section>
+  </div>
+</body>
+</html>
