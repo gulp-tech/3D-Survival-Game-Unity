@@ -48,8 +48,29 @@ jobs:
         run: git clone --depth 1 --branch v160.8 https://github.com/Anuken/Mindustry.git "$RUNNER_TEMP/Mindustry"
 
       - name: Build upstream Android app from source
+        id: mindustry-build
+        continue-on-error: true
         working-directory: ${{ runner.temp }}/Mindustry
-        run: ./gradlew --no-daemon --stacktrace android:assembleDebug -PnoLocalArc -Pbuildversion=160.8
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --stacktrace android:assembleDebug -PnoLocalArc -Pbuildversion=160.8 2>&1 | tee "$RUNNER_TEMP/mindustry-build.log"
+
+      - name: Preserve Gradle diagnostics if the build fails
+        if: steps.mindustry-build.outcome == 'failure'
+        run: |
+          mkdir -p android-port/build-logs
+          cp "$RUNNER_TEMP/mindustry-build.log" android-port/build-logs/gradle-build.log
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add android-port/build-logs/gradle-build.log
+          if ! git diff --cached --quiet; then
+            git commit -m "Capture Mindustry Android build diagnostics [skip ci]"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+
+      - name: Fail the workflow if Gradle failed
+        if: steps.mindustry-build.outcome == 'failure'
+        run: exit 1
 
       - name: Prepare APK and checksum
         run: |
