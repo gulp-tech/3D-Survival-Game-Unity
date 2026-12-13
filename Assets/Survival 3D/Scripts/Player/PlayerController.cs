@@ -36,11 +36,32 @@ public class PlayerController : MonoBehaviour
 
     private Rigidbody rig;
     public static PlayerController instance;
+
+    public Vector3 Velocity
+    {
+        get { return rig != null ? rig.velocity : Vector3.zero; }
+    }
+
     private void Awake()
     {
         rig = GetComponent<Rigidbody>();
-
         instance = this;
+
+        if (cameraContainer == null)
+        {
+            Camera childCamera = GetComponentInChildren<Camera>();
+            if (childCamera != null)
+                cameraContainer = childCamera.transform.parent != null ? childCamera.transform.parent : childCamera.transform;
+        }
+
+        AstronautAppearance appearance = GetComponent<AstronautAppearance>();
+        if (appearance == null)
+            appearance = gameObject.AddComponent<AstronautAppearance>();
+        appearance.ConfigureLocal(cameraContainer);
+
+        if (GetComponent<LanMultiplayerSession>() == null)
+            gameObject.AddComponent<LanMultiplayerSession>();
+
         if (Application.isMobilePlatform && GetComponent<MobileTouchControls>() == null)
             gameObject.AddComponent<MobileTouchControls>();
     }
@@ -66,6 +87,9 @@ public class PlayerController : MonoBehaviour
 
     private void Move()
     {
+        if (rig == null)
+            return;
+
         Vector2 movement = Vector2.ClampMagnitude(currentMovementInput, 1f);
         Vector3 dir = transform.forward * movement.y + transform.right * movement.x;
         dir *= moveSpeed;
@@ -77,6 +101,9 @@ public class PlayerController : MonoBehaviour
 
     private void CameraLook()
     {
+        if (cameraContainer == null)
+            return;
+
         Vector2 lookDelta = mouseDelta * lookSensitivity + touchLookDelta * touchLookSensitivity;
         camCurXRot += lookDelta.y;
         camCurXRot = Mathf.Clamp(camCurXRot, minXLook, maxXLook);
@@ -124,8 +151,28 @@ public class PlayerController : MonoBehaviour
 
     public void TryJump()
     {
-        if (isGrounded())
+        if (rig != null && isGrounded())
             rig.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
+    }
+
+    public void SetNetworkSpawn(Vector3 position, float yaw)
+    {
+        Quaternion spawnRotation = Quaternion.Euler(0f, yaw, 0f);
+        if (rig != null)
+        {
+            rig.velocity = Vector3.zero;
+            rig.angularVelocity = Vector3.zero;
+            rig.position = position;
+            rig.rotation = spawnRotation;
+        }
+        else
+        {
+            transform.SetPositionAndRotation(position, spawnRotation);
+        }
+
+        camCurXRot = 0f;
+        if (cameraContainer != null)
+            cameraContainer.localRotation = Quaternion.identity;
     }
 
     bool isGrounded()

@@ -58,6 +58,13 @@ The Android build runs in landscape and creates touch controls at runtime: a lef
 
 To export the original Unity scenes, use Unity 2020.3.35f1 with Android Build Support (SDK, NDK, and OpenJDK), let Package Manager resolve `Packages/manifest.json`, then build the enabled Menu and Game scenes for Android. The manually triggered GitHub Actions workflow at `.github/workflows/android-build.yml` does the same and requires `UNITY_EMAIL` and `UNITY_PASSWORD`, plus either `UNITY_LICENSE` containing a Unity `.ulf` Personal license file or `UNITY_SERIAL` for a Professional license. Unity account credentials alone are not sufficient for CI activation.
 
+### First-person astronaut and LAN sessions
+
+The Game scene uses a first-person head-height camera. At runtime the player receives textured suit gloves, a center reticle, and one of five selectable suit palettes: Арктика, Марс, Аврора, Эклипс и Солярис. The menu shows a live rotating 3D suit preview. The astronaut shell uses a tileable fabric albedo and normal map with a reflective visor, life-support backpack, chest controls, and emissive status lights. Other LAN players are displayed as complete, smoothly interpolated astronaut avatars with their chosen suit and callsign.
+
+The menu's **Совместная игра / Локальная сеть** panel can start a host or join by IP. Host and clients must be on the same LAN/Wi-Fi, and TCP port `27931` must be allowed through the host firewall. The host address appears in the in-game network HUD; up to eight clients may join one host. Android builds request the standard (non-runtime-prompt) Internet permission so local TCP sockets work.
+
+This LAN prototype synchronizes player position, view direction, name, and suit only. Inventories, resources, enemies, crafting, and world changes are still local to each game; it is not yet an Internet matchmaking or fully shared survival server. Open the project in the pinned Unity 2020.3.35f1 editor to run the scenes and test two devices on the same network.
 
 ### Controls :
  Move  :&nbsp;&nbsp; W, A, S, D or arrow keys. <br>

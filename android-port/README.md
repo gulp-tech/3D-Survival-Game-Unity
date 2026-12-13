@@ -1,6 +1,6 @@
 # Android port
 
-This is a source-derived Android port of the Unity survival project. The Android app packages the WebGL client in a landscape, full-screen Capacitor shell; the scene, prefab placements, models, textures, items, recipes, and structures are exported from the Unity project during the build. All game files are bundled locally, so gameplay does not require a server or an internet connection.
+This is a source-derived Android build of the Unity survival project, reimagined as a first-person astronaut expedition on Aster-9. The landscape, full-screen Capacitor shell reuses the exported Unity scene, models, textures, items, recipes, and structures, with a procedural space sky, five selectable EVA suit palettes, an astronaut visor HUD, and first-person suit arms. All game files are bundled locally; gameplay does not require a server or an internet connection.
 
 ## Build an installable debug APK
 

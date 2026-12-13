@@ -3,38 +3,49 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#122328" />
-    <meta name="description" content="Android port of the original 3D Survival Game Unity project." />
-    <title>Geriye Dönüş — 3D Survival Game</title>
+    <meta name="theme-color" content="#030713" />
+    <meta name="description" content="A first-person astronaut survival mission on the exoplanet Aster-9." />
+    <title>ASTRA-9 — Exoplanet Survival</title>
   </head>
   <body>
     <main id="game-shell">
-      <canvas id="world" aria-label="3D Survival Game world"></canvas>
+      <canvas id="world" aria-label="First-person astronaut survival world on Aster-9"></canvas>
+      <div id="visor-vignette" class="visor-vignette hidden" aria-hidden="true"></div>
       <div id="loading-screen" class="screen loading-screen">
-        <div class="loading-mark">SURVIVAL <span>3D</span></div>
-        <p id="loading-message">Loading the original island…</p>
+        <div class="loading-mark">ASTRA-9 <span>EXO</span></div>
+        <p id="loading-message">Synchronizing the flight suit…</p>
         <div class="loading-track"><i id="loading-progress"></i></div>
       </div>
 
       <section id="menu-screen" class="screen menu-screen hidden">
         <div class="menu-card">
-          <div class="eyebrow">A world built from the Unity original</div>
-          <h1>GERİYE DÖNÜŞ</h1>
-          <h2>3D SURVIVAL GAME</h2>
-          <p class="menu-copy">Gather. Craft. Build. Make it through the night.</p>
-          <div class="menu-actions">
-            <button id="new-game" class="primary-button">NEW GAME</button>
-            <button id="show-instructions" class="secondary-button">INSTRUCTIONS</button>
+          <div class="eyebrow">CRASH SITE 07 &nbsp;·&nbsp; ASTER-9</div>
+          <h1>LAST<br />TRANSMISSION</h1>
+          <h2>EXOPLANET SURVIVAL</h2>
+          <p class="menu-copy">Stranded beneath a ringed moon. Scavenge the alien wilds, craft what your crew left behind, and keep humanity's last signal alive.</p>
+          <div class="suit-picker" aria-label="Choose one of five flight suits">
+            <div class="suit-picker-head"><span>EVA FLIGHT SUIT</span><strong id="selected-suit-name">ARCTIC</strong></div>
+            <div class="suit-options">
+              <button class="suit-option" data-suit="0" style="--swatch:#36c9da" aria-label="Select Arctic suit" aria-pressed="false"><i class="suit-swatch"></i><small>01</small></button>
+              <button class="suit-option" data-suit="1" style="--swatch:#f06e4b" aria-label="Select Mars suit" aria-pressed="false"><i class="suit-swatch"></i><small>02</small></button>
+              <button class="suit-option" data-suit="2" style="--swatch:#8e78f4" aria-label="Select Aurora suit" aria-pressed="false"><i class="suit-swatch"></i><small>03</small></button>
+              <button class="suit-option" data-suit="3" style="--swatch:#ffbc49" aria-label="Select Eclipse suit" aria-pressed="false"><i class="suit-swatch"></i><small>04</small></button>
+              <button class="suit-option" data-suit="4" style="--swatch:#e5b84f" aria-label="Select Solaris suit" aria-pressed="false"><i class="suit-swatch"></i><small>05</small></button>
+            </div>
           </div>
-          <div class="menu-foot"><span>ANDROID PORT</span><span>OFFLINE · FIRST PERSON</span></div>
+          <div class="menu-actions">
+            <button id="new-game" class="primary-button">BEGIN EXPEDITION</button>
+            <button id="show-instructions" class="secondary-button">FIELD MANUAL</button>
+          </div>
+          <div class="menu-foot"><span>ASTER-9 &nbsp;·&nbsp; SINGLE PLAYER</span><span>FIRST PERSON &nbsp;·&nbsp; OFFLINE</span></div>
         </div>
       </section>
 
       <section id="instructions-screen" class="screen dialog-screen hidden">
         <article class="instructions-card">
           <button class="close-button" data-close="instructions-screen" aria-label="Close">×</button>
-          <div class="eyebrow">Survival guide</div>
-          <h2>HOW TO PLAY</h2>
+          <div class="eyebrow">Aster-9 field manual</div>
+          <h2>HOW TO SURVIVE</h2>
           <div class="instruction-grid">
             <div><b>MOVE</b><span>Use the left stick. On desktop: W, A, S, D.</span></div>
             <div><b>LOOK</b><span>Drag the open right side of the screen. Desktop: mouse.</span></div>
@@ -53,7 +64,7 @@
           <div class="need-row"><span class="need-icon food-icon">●</span><div class="need-track"><i id="hunger-fill" class="hunger-fill"></i></div><span id="hunger-value" class="need-number">400</span></div>
           <div class="need-row"><span class="need-icon water-icon">◆</span><div class="need-track"><i id="thirst-fill" class="thirst-fill"></i></div><span id="thirst-value" class="need-number">400</span></div>
           <div class="need-row"><span class="need-icon sleep-icon">☾</span><div class="need-track"><i id="sleep-fill" class="sleep-fill"></i></div><span id="sleep-value" class="need-number">300</span></div>
-          <div class="day-tag"><span class="day-dot"></span><span id="clock-label">DAY 1 · 06:00</span></div>
+          <div class="day-tag"><span class="day-dot"></span><span id="clock-label">SOL 1 · 06:00</span></div>
         </div>
 
         <div class="top-actions">
@@ -122,7 +133,7 @@
         </article>
 
         <article id="death-panel" class="game-panel pause-panel hidden">
-          <div class="eyebrow">The island claimed you</div><h2>YOU DIED</h2>
+          <div class="eyebrow">Aster-9 claimed another signal</div><h2>SUIT FAILURE</h2>
           <p>Your next run returns to the original starting area.</p>
           <button id="restart-game" class="primary-button wide-button">TRY AGAIN</button>
           <button id="death-menu" class="secondary-button wide-button">MAIN MENU</button>

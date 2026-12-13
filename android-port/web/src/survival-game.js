@@ -8,6 +8,14 @@ const GAME_BASE = new URL('./game/', document.baseURI);
 const LOOK_CENTER = new THREE.Vector2(0, 0);
 const WORLD_UP = new THREE.Vector3(0, 1, 0);
 const TAU = Math.PI * 2;
+const SUIT_STORAGE_KEY = 'astronaut.flight-suit';
+const SUITS = [
+  { name: 'ARCTIC', suit: 0xeaf3f4, accent: 0x36c9da, secondary: 0xa7c4cc, dark: 0x273e50, visor: 0x0d2636, glove: 0xd6e6e9, glow: 0x63f5ec },
+  { name: 'MARS', suit: 0xe9ded0, accent: 0xf06e4b, secondary: 0xb9805f, dark: 0x352e32, visor: 0x122a3b, glove: 0xd9c9ba, glow: 0xffb574 },
+  { name: 'AURORA', suit: 0xd7dfe8, accent: 0x8e78f4, secondary: 0x70bfb8, dark: 0x272d46, visor: 0x11233b, glove: 0xc2cad7, glow: 0x99ffd3 },
+  { name: 'ECLIPSE', suit: 0xa9b8c1, accent: 0xffbc49, secondary: 0x60717e, dark: 0x1f2b37, visor: 0x0b1c2a, glove: 0x909ea6, glow: 0xffe16b },
+  { name: 'SOLARIS', suit: 0xefe6d0, accent: 0xe5b84f, secondary: 0xc2ab75, dark: 0x373629, visor: 0x17283a, glove: 0xdccfae, glow: 0xffe28b },
+];
 
 const $ = (selector) => document.querySelector(selector);
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
@@ -57,11 +65,17 @@ class SurvivalGame {
     this.loadingProgress = $('#loading-progress');
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#91c7d9');
-    this.scene.fog = new THREE.Fog('#91c7d9', 190, 720);
-    this.camera = new THREE.PerspectiveCamera(70, 1, 0.08, 1100);
+    this.scene.background = new THREE.Color('#030713');
+    this.scene.fog = new THREE.Fog('#10243a', 165, 760);
+    this.camera = new THREE.PerspectiveCamera(70, 1, 0.08, 2400);
     this.camera.rotation.order = 'YXZ';
     this.camera.position.set(0, 1.8, 0);
+    let storedSuit = 0;
+    try { storedSuit = Number(window.localStorage.getItem(SUIT_STORAGE_KEY) || 0); } catch (_) { /* Storage may be disabled in private WebViews. */ }
+    this.suitIndex = clamp(Number.isFinite(storedSuit) ? Math.trunc(storedSuit) : 0, 0, SUITS.length - 1);
+    this.suitMeshes = [];
+    this.suitMotionTime = 0;
+    this.planetDirection = new THREE.Vector3(0, 0.16, 1).normalize();
     this.player = new THREE.Vector3(0, 0, 0);
     this.yaw = 0;
     this.pitch = 0;
@@ -99,7 +113,7 @@ class SurvivalGame {
     this.raycaster = new THREE.Raycaster();
     this.downRaycaster = new THREE.Raycaster();
     this.sceneRoot = new THREE.Group();
-    this.sceneRoot.name = 'Original Unity Game scene';
+    this.sceneRoot.name = 'Aster-9 exported terrain and survival world';
     this.scene.add(this.sceneRoot);
     this.worldGroup = new THREE.Group();
     this.staticGroup = new THREE.Group();
@@ -122,6 +136,9 @@ class SurvivalGame {
 
     this.createLighting();
     this.createRenderer();
+    this.scene.add(this.camera);
+    this.createSpaceBackdrop();
+    this.createAstronautRig();
     this.createWater();
     this.bindUI();
     this.bindControls();
@@ -155,20 +172,252 @@ class SurvivalGame {
   }
 
   createLighting() {
-    this.hemisphere = new THREE.HemisphereLight(0xe4f4ff, 0x42614a, 1.8);
+    this.hemisphere = new THREE.HemisphereLight(0xb9dcff, 0x263447, 1.45);
     this.scene.add(this.hemisphere);
-    this.sun = new THREE.DirectionalLight(0xffefcf, 2.0);
+    this.sun = new THREE.DirectionalLight(0xd2e8ff, 1.8);
     this.sun.position.set(80, 140, -30);
     this.scene.add(this.sun);
-    this.moon = new THREE.DirectionalLight(0x9daee4, 0.0);
-    this.moon.position.set(-60, 90, 40);
-    this.scene.add(this.moon);
+    this.moonLight = new THREE.DirectionalLight(0x7aa9e8, 0.34);
+    this.moonLight.position.set(-60, 90, 40);
+    this.scene.add(this.moonLight);
+  }
+
+  createSpaceBackdrop() {
+    let seed = 0xa57a2026;
+    const random = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    const positions = [];
+    const colors = [];
+    const starTints = [new THREE.Color(0xddeeff), new THREE.Color(0x8fe9ff), new THREE.Color(0xffe7c4)];
+    for (let i = 0; i < 1250; i++) {
+      const y = random() * 2 - 1;
+      const angle = random() * TAU;
+      const radius = Math.sqrt(Math.max(0, 1 - y * y)) * (1850 + random() * 250);
+      positions.push(Math.cos(angle) * radius, y * (1850 + random() * 250), Math.sin(angle) * radius);
+      const tint = starTints[Math.floor(random() * starTints.length)].clone().multiplyScalar(0.58 + random() * 0.42);
+      colors.push(tint.r, tint.g, tint.b);
+    }
+    const starGeometry = new THREE.BufferGeometry();
+    starGeometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    starGeometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    const starMaterial = new THREE.PointsMaterial({
+      size: 1.35,
+      sizeAttenuation: false,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false,
+      fog: false,
+    });
+    this.starField = new THREE.Points(starGeometry, starMaterial);
+    this.starField.name = 'Aster-9 starfield';
+    this.starField.frustumCulled = false;
+    this.starField.renderOrder = -20;
+    this.scene.add(this.starField);
+
+    this.planetVisual = new THREE.Group();
+    this.planetVisual.name = 'Ringed moon over Aster-9';
+    const planet = new THREE.Mesh(
+      new THREE.SphereGeometry(76, 36, 24),
+      new THREE.MeshStandardMaterial({
+        color: 0x8795b9,
+        roughness: 0.94,
+        metalness: 0.02,
+        emissive: 0x172341,
+        emissiveIntensity: 0.38,
+        fog: false,
+      }),
+    );
+    planet.scale.set(1.08, 0.91, 1);
+    planet.name = 'Distant ringed moon';
+    this.planetVisual.add(planet);
+    const ringMaterial = new THREE.MeshBasicMaterial({
+      color: 0x74cde4,
+      transparent: true,
+      opacity: 0.42,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      fog: false,
+    });
+    const outerRing = new THREE.Mesh(new THREE.TorusGeometry(103, 1.5, 8, 96), ringMaterial);
+    outerRing.rotation.x = Math.PI * 0.36;
+    outerRing.rotation.y = Math.PI * 0.08;
+    this.planetVisual.add(outerRing);
+    const innerRing = new THREE.Mesh(
+      new THREE.TorusGeometry(88, 0.8, 6, 96),
+      new THREE.MeshBasicMaterial({ color: 0xd4c7a7, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false, fog: false }),
+    );
+    innerRing.rotation.copy(outerRing.rotation);
+    this.planetVisual.add(innerRing);
+    this.scene.add(this.planetVisual);
+  }
+
+  makeAstronautPart(parent, role, geometry, position, scale = [1, 1, 1], rotation = [0, 0, 0]) {
+    const palette = SUITS[this.suitIndex];
+    const color = palette[role] ?? palette.suit;
+    const isVisor = role === 'visor';
+    const isGlow = role === 'glow';
+    const material = new THREE.MeshStandardMaterial({
+      color,
+      roughness: isVisor ? 0.18 : 0.7,
+      metalness: isVisor ? 0.7 : (role === 'accent' ? 0.28 : 0.1),
+      emissive: isGlow ? palette.glow : (isVisor ? palette.visor : 0x000000),
+      emissiveIntensity: isGlow ? 1.05 : (isVisor ? 0.12 : 0),
+    });
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(position[0], position[1], position[2]);
+    mesh.scale.set(scale[0], scale[1], scale[2]);
+    mesh.rotation.set(rotation[0], rotation[1], rotation[2]);
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 20;
+    mesh.userData.suitRole = role;
+    parent.add(mesh);
+    this.suitMeshes.push(mesh);
+    return mesh;
+  }
+
+  createAstronautRig() {
+    this.firstPersonRig = new THREE.Group();
+    this.firstPersonRig.name = 'First-person EVA suit arms';
+    this.camera.add(this.firstPersonRig);
+    this.firstPersonRig.visible = false;
+
+    for (const side of [-1, 1]) {
+      const arm = this.makeAstronautPart(this.firstPersonRig, 'suit', new THREE.CapsuleGeometry(0.105, 0.43, 4, 10),
+        [side * 0.39, -0.61, -0.82], [1.12, 1.02, 1.08], [0, 0, side * -0.33]);
+      arm.name = side < 0 ? 'Left EVA sleeve' : 'Right EVA sleeve';
+      this.makeAstronautPart(this.firstPersonRig, 'secondary', new THREE.SphereGeometry(0.13, 14, 10),
+        [side * 0.42, -0.46, -0.83], [1.18, 0.8, 0.92]);
+      const cuff = this.makeAstronautPart(this.firstPersonRig, 'dark', new THREE.CylinderGeometry(0.115, 0.105, 0.14, 16),
+        [side * 0.25, -0.35, -0.98], [1, 1, 1], [0, 0, side * 0.22]);
+      cuff.name = 'Pressure-seal wrist cuff';
+      const cuffBand = this.makeAstronautPart(this.firstPersonRig, 'accent', new THREE.TorusGeometry(0.108, 0.016, 6, 20),
+        [side * 0.25, -0.35, -0.98], [1, 1, 1], [Math.PI / 2, 0, side * 0.22]);
+      cuffBand.name = 'Cyan wrist indicator';
+      this.makeAstronautPart(this.firstPersonRig, 'glove', new THREE.SphereGeometry(0.13, 16, 12),
+        [side * 0.21, -0.44, -1.06], [1.05, 0.82, 1.1]);
+      this.makeAstronautPart(this.firstPersonRig, 'secondary', new THREE.BoxGeometry(0.12, 0.035, 0.025),
+        [side * 0.21, -0.39, -1.16], [1, 1, 1], [0, 0, side * -0.08]);
+    }
+
+    this.menuPreview = new THREE.Group();
+    this.menuPreview.name = 'Selected astronaut suit preview';
+    this.camera.add(this.menuPreview);
+    this.menuPreview.position.set(1.42, -1.01, -4.05);
+    this.menuPreview.scale.setScalar(0.82);
+    this.makeAstronautPart(this.menuPreview, 'dark', new THREE.BoxGeometry(0.42, 0.58, 0.25),
+      [0, 1.04, -0.31]);
+    this.makeAstronautPart(this.menuPreview, 'glow', new THREE.BoxGeometry(0.16, 0.07, 0.025),
+      [0, 1.04, -0.45]);
+    for (const side of [-1, 1]) {
+      this.makeAstronautPart(this.menuPreview, 'secondary', new THREE.CylinderGeometry(0.075, 0.075, 0.42, 12),
+        [side * 0.25, 1.12, -0.26]);
+    }
+    this.makeAstronautPart(this.menuPreview, 'suit', new THREE.CapsuleGeometry(0.28, 0.48, 4, 16), [0, 1.01, 0]);
+    this.makeAstronautPart(this.menuPreview, 'dark', new THREE.CylinderGeometry(0.28, 0.28, 0.12, 20), [0, 0.68, 0]);
+    this.makeAstronautPart(this.menuPreview, 'accent', new THREE.BoxGeometry(0.25, 0.23, 0.065), [0, 1.08, 0.26]);
+    this.makeAstronautPart(this.menuPreview, 'dark', new THREE.BoxGeometry(0.19, 0.13, 0.04), [0, 1.1, 0.31]);
+    this.makeAstronautPart(this.menuPreview, 'visor', new THREE.SphereGeometry(0.25, 20, 16),
+      [0, 1.1, 0.34], [1.02, 0.56, 0.48]);
+    this.makeAstronautPart(this.menuPreview, 'glow', new THREE.BoxGeometry(0.11, 0.018, 0.012),
+      [-0.09, 1.18, 0.455], [1, 1, 1], [0, 0, -0.23]);
+    this.makeAstronautPart(this.menuPreview, 'secondary', new THREE.CylinderGeometry(0.29, 0.31, 0.09, 20), [0, 1.4, 0]);
+    this.makeAstronautPart(this.menuPreview, 'suit', new THREE.SphereGeometry(0.35, 22, 18),
+      [0, 1.72, 0], [1, 1.03, 0.93]);
+    this.makeAstronautPart(this.menuPreview, 'accent', new THREE.SphereGeometry(0.285, 22, 16),
+      [0, 1.71, 0.2], [1, 0.62, 0.44]);
+    this.makeAstronautPart(this.menuPreview, 'visor', new THREE.SphereGeometry(0.255, 22, 16),
+      [0, 1.71, 0.245], [1, 0.58, 0.4]);
+    this.makeAstronautPart(this.menuPreview, 'glow', new THREE.SphereGeometry(0.027, 10, 8),
+      [-0.2, 2.02, 0.05]);
+    this.makeAstronautPart(this.menuPreview, 'glow', new THREE.SphereGeometry(0.027, 10, 8),
+      [0.2, 2.02, 0.05]);
+
+    for (const side of [-1, 1]) {
+      const arm = this.makeAstronautPart(this.menuPreview, 'suit', new THREE.CapsuleGeometry(0.105, 0.38, 4, 12),
+        [side * 0.39, 1.0, 0.02], [1, 1, 1], [0, 0, side * -0.18]);
+      arm.name = side < 0 ? 'Preview left arm' : 'Preview right arm';
+      this.makeAstronautPart(this.menuPreview, 'secondary', new THREE.SphereGeometry(0.14, 14, 10),
+        [side * 0.34, 1.28, 0.02], [1.1, 0.9, 1]);
+      this.makeAstronautPart(this.menuPreview, 'dark', new THREE.CylinderGeometry(0.105, 0.105, 0.1, 12),
+        [side * 0.45, 0.72, 0.07]);
+      this.makeAstronautPart(this.menuPreview, 'glove', new THREE.SphereGeometry(0.12, 14, 10),
+        [side * 0.48, 0.59, 0.11], [1, 0.9, 1.05]);
+      this.makeAstronautPart(this.menuPreview, 'suit', new THREE.CapsuleGeometry(0.12, 0.35, 4, 12),
+        [side * 0.16, 0.34, 0], [1, 1, 1]);
+      this.makeAstronautPart(this.menuPreview, 'dark', new THREE.BoxGeometry(0.23, 0.13, 0.34),
+        [side * 0.16, 0.08, 0.04]);
+      this.makeAstronautPart(this.menuPreview, 'accent', new THREE.BoxGeometry(0.19, 0.035, 0.055),
+        [side * 0.16, 0.08, 0.21]);
+    }
+    const hologram = this.makeAstronautPart(this.menuPreview, 'glow', new THREE.TorusGeometry(0.58, 0.012, 6, 48),
+      [0, 0.015, 0], [1, 1, 0.72], [Math.PI / 2, 0, 0]);
+    hologram.name = 'Holographic suit pedestal';
+    this.menuPreview.visible = true;
+    this.applySuit(this.suitIndex);
+  }
+
+  applySuit(index) {
+    this.suitIndex = clamp(Math.trunc(index), 0, SUITS.length - 1);
+    const palette = SUITS[this.suitIndex];
+    for (const mesh of this.suitMeshes) {
+      const role = mesh.userData.suitRole;
+      const color = palette[role] ?? palette.suit;
+      mesh.material.color.setHex(color);
+      if (mesh.material.emissive) {
+        mesh.material.emissive.setHex(role === 'glow' ? palette.glow : (role === 'visor' ? palette.visor : 0x000000));
+        mesh.material.emissiveIntensity = role === 'glow' ? 1.05 : (role === 'visor' ? 0.12 : 0);
+      }
+    }
+  }
+
+  selectSuit(index) {
+    if (!Number.isFinite(index)) return;
+    this.applySuit(index);
+    try { window.localStorage.setItem(SUIT_STORAGE_KEY, String(this.suitIndex)); } catch (_) { /* Keep the choice for this session if storage is unavailable. */ }
+    this.refreshSuitPicker();
+  }
+
+  refreshSuitPicker() {
+    const selected = SUITS[this.suitIndex];
+    document.querySelectorAll('[data-suit]').forEach((button) => {
+      const active = Number(button.dataset.suit) === this.suitIndex;
+      button.classList.toggle('selected', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
+    setText('#selected-suit-name', selected.name);
+  }
+
+  updateSpaceBackdrop() {
+    if (this.starField) this.starField.position.copy(this.camera.position);
+    if (this.planetVisual) {
+      this.planetVisual.position.copy(this.camera.position).addScaledVector(this.planetDirection, 1740);
+      this.planetVisual.lookAt(this.camera.position);
+    }
+  }
+
+  updateAstronautMotion(dt) {
+    this.suitMotionTime += dt;
+    const moving = this.gameRunning && (this.moveInput.lengthSq() > 0.04 || ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].some((key) => this.keys.has(key)));
+    const intensity = moving ? 1 : 0.22;
+    if (this.firstPersonRig) {
+      this.firstPersonRig.position.y = Math.sin(this.suitMotionTime * (moving ? 10 : 1.8)) * (moving ? 0.018 : 0.004);
+      this.firstPersonRig.rotation.z = Math.sin(this.suitMotionTime * (moving ? 5.1 : 1.1)) * (moving ? 0.012 : 0.002);
+    }
+    if (this.menuPreview) {
+      this.menuPreview.rotation.y = Math.sin(this.suitMotionTime * 0.42) * 0.16;
+      this.menuPreview.position.y = -1.01 + Math.sin(this.suitMotionTime * 1.35) * 0.018 * intensity;
+    }
   }
 
   createWater() {
     const geometry = new THREE.PlaneGeometry(6000, 6000, 1, 1);
     const material = new THREE.MeshStandardMaterial({
-      color: 0x268aa0,
+      color: 0x102a45,
       roughness: 0.46,
       metalness: 0.03,
       transparent: true,
@@ -176,7 +425,7 @@ class SurvivalGame {
       side: THREE.DoubleSide,
     });
     const sea = new THREE.Mesh(geometry, material);
-    sea.name = 'Port water surface';
+    sea.name = 'Aster-9 dark-water horizon';
     sea.rotation.x = -Math.PI / 2;
     sea.position.y = -34;
     sea.receiveShadow = false;
@@ -216,7 +465,7 @@ class SurvivalGame {
         console.warn(`Model ${id} was skipped`, error);
       } finally {
         finished += 1;
-        this.setLoadingProgress(7 + finished / total * 80, `Loading island models… ${finished}/${total}`);
+        this.setLoadingProgress(7 + finished / total * 80, `Loading exoplanet models… ${finished}/${total}`);
       }
     }));
 
@@ -498,11 +747,14 @@ class SurvivalGame {
         console.warn(`Source instance ${instance.name} was skipped`, error);
       } finally {
         created += 1;
-        if (!this.startedOnce) this.setLoadingProgress(88 + created / instances.length * 10, 'Restoring the original Game scene…');
+        if (!this.startedOnce) this.setLoadingProgress(88 + created / instances.length * 10, 'Staging the Aster-9 landing zone…');
       }
     }));
     this.updateCamera();
     this.snapPlayerToSourceTerrain();
+    this.updateCamera();
+    this.planetDirection.copy(this.currentForward()).addScaledVector(WORLD_UP, 0.16).normalize();
+    this.updateSpaceBackdrop();
     this.refreshInventory();
     this.updateHud(true);
   }
@@ -520,14 +772,20 @@ class SurvivalGame {
   }
 
   createMenuView() {
-    // The source menu opens the same island scene after New Game. The port keeps the actual
-    // starting landscape behind its title card rather than substituting a stock screenshot.
+    // Keep the exported Unity landscape behind the flight briefing rather than using a stock image.
+    this.firstPersonRig.visible = false;
+    this.menuPreview.visible = true;
     this.updateCamera();
     this.updateEnvironment(0);
+    this.updateSpaceBackdrop();
   }
 
   bindUI() {
     $('#new-game')?.addEventListener('click', () => this.startNewGame());
+    document.querySelectorAll('[data-suit]').forEach((button) => {
+      button.addEventListener('click', () => this.selectSuit(Number(button.dataset.suit)));
+    });
+    this.refreshSuitPicker();
     $('#show-instructions')?.addEventListener('click', () => setActive('#instructions-screen', true));
     $('#instructions-done')?.addEventListener('click', () => setActive('#instructions-screen', false));
     document.querySelectorAll('[data-close="instructions-screen"]').forEach((button) => button.addEventListener('click', () => setActive('#instructions-screen', false)));
@@ -654,17 +912,25 @@ class SurvivalGame {
     this.startedOnce = true;
     this.gameRunning = true;
     this.worldElapsed = 0;
+    this.firstPersonRig.visible = true;
+    this.menuPreview.visible = false;
+    setActive('#visor-vignette', true);
     setActive('#loading-screen', false);
     setActive('#menu-screen', false);
     setActive('#instructions-screen', false);
     setActive('#hud', true);
     this.updateHud(true);
-    this.toast('Find the starter tools near the clearing.');
+    this.toast('Locate the field kit near the landing beacon.');
   }
 
   returnToMenu() {
     this.gameRunning = false;
     this.paused = false;
+    this.firstPersonRig.visible = false;
+    this.menuPreview.visible = true;
+    setActive('#visor-vignette', false);
+    setActive('#menu-screen', true);
+    setActive('#hud', false);
     this.closePanel(true);
     this.equippedKey = null;
     this.updateHud(true);
@@ -786,7 +1052,7 @@ class SurvivalGame {
     if (this.player.y < -36) {
       this.player.set(0, 10, 0);
       this.verticalVelocity = 0;
-      this.toast('You were returned to the island.');
+      this.toast('You were returned to the Aster-9 landing zone.');
     }
     this.updateCamera();
   }
@@ -845,21 +1111,22 @@ class SurvivalGame {
   }
 
   updateEnvironment(clock) {
-    // The source DayNight component starts at 06:00 and advances one complete cycle in 400 seconds.
+    // Keep a deep-space sky while cycling the exoplanet's cold, blue surface light.
     const daylight = clamp(Math.sin(Math.PI * clock), 0, 1);
     const sunrise = clamp(Math.sin(TAU * (clock - 0.25)), -1, 1);
-    const skyNight = new THREE.Color(0x1b2746);
-    const skyDay = new THREE.Color(0x9dddf1);
-    const sky = skyNight.clone().lerp(skyDay, 0.22 + daylight * 0.78);
-    this.scene.background.copy(sky);
-    this.scene.fog.color.copy(sky);
-    this.hemisphere.intensity = 0.18 + daylight * 1.65;
-    this.sun.intensity = daylight * 2.5;
-    this.moon.intensity = (1 - daylight) * 0.42;
-    this.sun.color.setRGB(1, 0.79 + daylight * 0.16, 0.53 + daylight * 0.37);
+    const hazeNight = new THREE.Color(0x091322);
+    const hazeDay = new THREE.Color(0x23425b);
+    const haze = hazeNight.clone().lerp(hazeDay, 0.28 + daylight * 0.54);
+    this.scene.background.set(0x030713);
+    this.scene.fog.color.copy(haze);
+    this.hemisphere.intensity = 0.44 + daylight * 1.22;
+    this.sun.intensity = 0.28 + daylight * 1.42;
+    this.moonLight.intensity = 0.28 + (1 - daylight) * 0.42;
+    this.sun.color.setRGB(0.56 + daylight * 0.25, 0.74 + daylight * 0.21, 1);
     this.sun.position.set(Math.cos(TAU * (clock - 0.25)) * 130, Math.max(4, sunrise * 130), Math.sin(TAU * (clock - 0.25)) * 100);
-    this.moon.position.set(-this.sun.position.x, Math.max(25, -this.sun.position.y), -this.sun.position.z);
-    this.sea.material.color.copy(new THREE.Color(0x0b536a).lerp(new THREE.Color(0x278da0), daylight));
+    this.moonLight.position.set(-this.sun.position.x, Math.max(25, -this.sun.position.y), -this.sun.position.z);
+    this.sea.material.color.copy(new THREE.Color(0x07152b).lerp(new THREE.Color(0x1b4d70), daylight));
+    if (this.starField) this.starField.material.opacity = 0.94 - daylight * 0.18;
   }
 
   updateNeeds(dt) {
@@ -1480,7 +1747,7 @@ class SurvivalGame {
     const hour = Math.floor(this.dayClock * 24) % 24;
     const minute = Math.floor((this.dayClock * 24 * 60) % 60 / 5) * 5;
     const time = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
-    setText('#clock-label', `DAY ${this.dayNumber} · ${time}`);
+    setText('#clock-label', `SOL ${this.dayNumber} · ${time}`);
     this.refreshTargetUI();
   }
 
@@ -1505,6 +1772,8 @@ class SurvivalGame {
     } else {
       this.updateCamera();
     }
+    this.updateAstronautMotion(dt);
+    this.updateSpaceBackdrop();
     this.updateHud();
     this.renderer.render(this.scene, this.camera);
   }
