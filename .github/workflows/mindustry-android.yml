@@ -47,6 +47,15 @@ jobs:
       - name: Download the upstream PC game source
         run: git clone --depth 1 --branch v160.8 https://github.com/Anuken/Mindustry.git "$RUNNER_TEMP/Mindustry"
 
+      - name: Fetch the matching Arc source commit
+        run: |
+          mkdir -p "$RUNNER_TEMP/Arc"
+          git -C "$RUNNER_TEMP/Arc" init
+          git -C "$RUNNER_TEMP/Arc" remote add origin https://github.com/Anuken/Arc.git
+          git -C "$RUNNER_TEMP/Arc" fetch --depth=1 origin 7445105cd2683daf5b9ac7033ebb07265d3e814d
+          git -C "$RUNNER_TEMP/Arc" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/Arc" rev-parse HEAD)" = "7445105cd2683daf5b9ac7033ebb07265d3e814d"
+
       - name: Prepare upstream sources for the Android build
         working-directory: ${{ runner.temp }}/Mindustry
         run: |
@@ -56,30 +65,34 @@ jobs:
 
           source = Path.cwd()
           mirror = "https://maven-central.storage-download.googleapis.com/maven2/"
-          settings = source / "settings.gradle"
-          settings.write_text(
-              "pluginManagement {\n"
-              "    repositories {\n"
-              f"        maven {{ url = '{mirror}' }}\n"
-              "        gradlePluginPortal()\n"
-              "        google()\n"
-              "    }\n"
-              "}\n\n"
-              + settings.read_text()
-          )
 
-          for build_file in source.rglob("build.gradle"):
-              contents = build_file.read_text()
-              contents, replacements = re.subn(
-                  r"(?m)^(\s*)mavenCentral\(\)\s*$",
-                  lambda match: (
-                      f"{match.group(1)}maven {{ url = '{mirror}' }}\n"
-                      f"{match.group(1)}mavenCentral()"
-                  ),
-                  contents,
-              )
-              if replacements:
-                  build_file.write_text(contents)
+          for build_root in (source, source.parent / "Arc"):
+              settings = build_root / "settings.gradle"
+              current_settings = settings.read_text()
+              if "pluginManagement" not in current_settings:
+                  settings.write_text(
+                      "pluginManagement {\n"
+                      "    repositories {\n"
+                      f"        maven {{ url = '{mirror}' }}\n"
+                      "        gradlePluginPortal()\n"
+                      "        google()\n"
+                      "    }\n"
+                      "}\n\n"
+                      + current_settings
+                  )
+
+              for build_file in build_root.rglob("build.gradle"):
+                  contents = build_file.read_text()
+                  contents, replacements = re.subn(
+                      r"(?m)^(\s*)mavenCentral\(\)\s*$",
+                      lambda match: (
+                          f"{match.group(1)}maven {{ url = '{mirror}' }}\n"
+                          f"{match.group(1)}mavenCentral()"
+                      ),
+                      contents,
+                  )
+                  if replacements:
+                      build_file.write_text(contents)
 
           android_build = source / "android" / "build.gradle"
           android_contents = android_build.read_text()
@@ -102,8 +115,9 @@ jobs:
         working-directory: ${{ runner.temp }}/Mindustry
         run: |
           set -o pipefail
-          ./gradlew --no-daemon --max-workers=2 --stacktrace :tools:pack -PnoLocalArc -Pbuildversion=160.8 2>&1 | tee "$RUNNER_TEMP/mindustry-build.log"
-          ./gradlew --no-daemon --max-workers=2 --stacktrace android:assembleDebug -PnoLocalArc -Pbuildversion=160.8 2>&1 | tee -a "$RUNNER_TEMP/mindustry-build.log"
+          ./gradlew --no-daemon --max-workers=2 --stacktrace :tools:pack -Pbuildversion=160.8 2>&1 | tee "$RUNNER_TEMP/mindustry-build.log"
+          grep -q "Compiling with localArc" "$RUNNER_TEMP/mindustry-build.log"
+          ./gradlew --no-daemon --max-workers=2 --stacktrace android:assembleDebug -Pbuildversion=160.8 2>&1 | tee -a "$RUNNER_TEMP/mindustry-build.log"
 
       - name: Preserve Gradle diagnostics if the build fails
         if: steps.mindustry-build.outcome == 'failure'
