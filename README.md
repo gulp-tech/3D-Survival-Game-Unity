@@ -58,7 +58,6 @@ The Android build runs in landscape and creates touch controls at runtime: a lef
 
 To export the original Unity scenes, use Unity 2020.3.35f1 with Android Build Support (SDK, NDK, and OpenJDK), let Package Manager resolve `Packages/manifest.json`, then build the enabled Menu and Game scenes for Android. The manually triggered GitHub Actions workflow at `.github/workflows/android-build.yml` does the same and requires `UNITY_EMAIL` and `UNITY_PASSWORD`, plus either `UNITY_LICENSE` containing a Unity `.ulf` Personal license file or `UNITY_SERIAL` for a Professional license. Unity account credentials alone are not sufficient for CI activation.
 
-For a ready-to-build offline Android edition that does not require a Unity license, see [`android-native/`](android-native/README.md). It is a standalone playable mobile adaptation with touch controls, low-poly 3D scenery, gathering, crafting, survival needs, day/night, and local saves; it is **not** an APK export of the original Unity scenes. The workflow `.github/workflows/android-native-build.yml` builds and verifies its APK, uploads a workflow artifact, and publishes a direct GitHub Release download.
 
 ### Controls :
  Move  :&nbsp;&nbsp; W, A, S, D or arrow keys. <br>
