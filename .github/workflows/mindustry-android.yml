@@ -119,6 +119,9 @@ jobs:
           android_build.write_text(android_contents)
           PY
 
+      - name: Apply mobile guide and save-recovery improvements
+        run: python3 android-port/pc-game/apply-phone-features.py "$RUNNER_TEMP/Mindustry"
+
       - name: Use a Gradle version supported by Mindustry's Android plugin
         working-directory: ${{ runner.temp }}/Mindustry
         run: |
