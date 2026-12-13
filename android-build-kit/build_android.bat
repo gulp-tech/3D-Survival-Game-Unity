@@ -7,11 +7,13 @@ echo [%date% %time%] === 3D Survival Game APK builder start === > "%LOG%"
 
 rem ============================================================================
 rem  3D Survival Game (Geriye Donus) - Android APK builder for WINDOWS
-rem  AVTONOMNYY: esli Unity ne naydena - skachaet i tiho postavit Unity
-rem  2020.3.35f1 + Android Build Support, aktivruet licenziyu i sobirot APK.
+rem  AVTONOMNYY: esli Unity ne ustanovlena - skachaet i tiho postavit Unity
+rem  2020.3.35f1 + Android Build Support v ASCII-put C:\Unity\2020.3.35f1,
+rem  aktivruet licenziyu i sobirot APK.
 rem  Nuzhen besplatnyy Unity ID (email/parol) - sprosim pri pervom zapuske
 rem  libo polozhi ih v unity_account.txt (stroka 1 = email, stroka 2 = parol).
-rem  Logi pishutsya v build_bootstrap.log i build_android.log.
+rem  VAZHNO: proekt dolzhen lezhat v puti BEZ kirillici (napr. C:\survival\).
+rem  Logi: build_bootstrap.log i build_android.log.
 rem ============================================================================
 
 echo.
@@ -20,28 +22,39 @@ echo   3D Survival Game - Android builder
 echo   (log: build_bootstrap.log  /  build_android.log)
 echo  ============================================================
 echo.
-echo  Nazhmi lyubuyu klavishu, chtoby nachat sborke...
-pause >nul
+
+rem Preduprezhdenie pro kirillicu v puti proekta
+echo %PROJECT% | findstr /R "[^ -~]" >nul 2>nul
+if %errorlevel%==0 (
+    echo  [VAZHNO] Proekt v puti s kirillicey: %PROJECT%
+    echo  Unity mozhet ne otkryt takoy proekt. Rekomenduetsya peredvinut
+    echo  papku proekta v put BEZ kirillici, naprimer C:\survival\ , i zapustit
+    echo  build_android.bat ottuda.
+    echo.
+    echo  Nazhmi lyubuyu klavishu, chtoby prodolzhit (ili Ctrl+C dlya vihoda)...
+    pause >nul
+) else (
+    echo  Nazhmi lyubuyu klavishu, chtoby nachat sborke...
+    pause >nul
+)
 
 set "UNITY="
-set "INSTALL=%LOCALAPPDATA%\Unity\2020.3.35f1"
-set "EDITOR_URL=https://download.unity3d.com/download_unity/18e4db7a9996/Windows64EditorInstaller/UnitySetup64-2020.3.35f1.exe"
-set "ANDROID_URL=https://download.unity3d.com/download_unity/18e4db7a9996/TargetSupportInstaller/UnitySetup-Android-Support-for-Editor-2020.3.35f1.exe"
+rem ASCII-put ustanovki (ne zavisit ot kirillici v profile polzovatelya)
+set "INSTALL=C:\Unity\2020.3.35f1"
 
 call :log "PROJECT = %PROJECT%"
 call :log "INSTALL = %INSTALL%"
 
-rem 0) Ruchnoy pereopredelenie puti
-if exist "%PROJECT%unity_path.txt" (
-    set /p UNITY=<"%PROJECT%unity_path.txt"
-    if not exist "!UNITY!" set "UNITY="
-    call :log "unity_path.txt -> !UNITY!"
+rem 1) Esli nash Unity uzhe stoit v nashem ASCII-puti - ispolzuem ego
+if exist "%INSTALL%\Editor\Unity.exe" (
+    set "UNITY=%INSTALL%\Editor\Unity.exe"
+    call :log "ispolzuem ustanovlennuyu Unity: %INSTALL%"
+    goto :haveunity
 )
 
-rem 1) Poisk uzhe ustanovlennoy Unity
+rem 2) Inache poprobuyem nayti suschestvuyuschuyu Unity (tolko kak pereopredelenie)
 if not defined UNITY (
     for %%p in (
-        "%INSTALL%\Editor\Unity.exe"
         "C:\Program Files\Unity\Hub\Editor\2020.3.35f1\Editor\Unity.exe"
         "C:\Unity\Hub\Editor\2020.3.35f1\Editor\Unity.exe"
         "%ProgramFiles%\Unity\Hub\Editor\2020.3.35f1\Editor\Unity.exe"
@@ -54,38 +67,26 @@ if not defined UNITY (
         )
     )
 )
-
-rem 2) Lyubaya versiya v Unity Hub + PATH
-if not defined UNITY (
-    set "HUB=%ProgramFiles%\Unity\Hub\Editor"
-    if exist "!HUB!" (
-        for /d %%v in ("!HUB!\*") do (
-            if exist "%%v\Editor\Unity.exe" (
-                if not defined FOUND ( set "UNITY=%%v\Editor\Unity.exe" & call :log "found Hub Unity: %%v" )
-            )
-        )
-    )
-)
 if not defined UNITY (
     for %%i in (Unity.exe) do ( if exist "%%~$PATH:i" ( set "UNITY=%%~$PATH:i" & call :log "found in PATH" ) )
 )
 
-rem 3) NE NAYDENO -> skachivaem i stavim sami
+rem 3) Esli vse esche net - skachivaem i stavim sami v ASCII-put
 if not defined UNITY (
     call :log "Unity ne naydena - kachayu installyatory..."
     set "TMPD=%PROJECT%_unity_tmp"
     if not exist "!TMPD!" mkdir "!TMPD!"
 
     call :log "download editor..."
-    call :download "!EDITOR_URL!" "!TMPD!\UnitySetup64.exe"
+    call :download "https://download.unity3d.com/download_unity/18e4db7a9996/Windows64EditorInstaller/UnitySetup64-2020.3.35f1.exe" "!TMPD!\UnitySetup64.exe"
     if not exist "!TMPD!\UnitySetup64.exe" ( call :log "ERROR: editor not downloaded" & goto :fail )
 
-    call :log "install editor (podozhdi, ~3 GB)..."
+    call :log "install editor v %INSTALL% (podozhdi, ~3 GB)..."
     "!TMPD!\UnitySetup64.exe" /S /D=!INSTALL!
     call :waitfile "!INSTALL!\Editor\Unity.exe" 600
 
     call :log "download android module..."
-    call :download "!ANDROID_URL!" "!TMPD!\AndroidSupport.exe"
+    call :download "https://download.unity3d.com/download_unity/18e4db7a9996/TargetSupportInstaller/UnitySetup-Android-Support-for-Editor-2020.3.35f1.exe" "!TMPD!\AndroidSupport.exe"
     if not exist "!TMPD!\AndroidSupport.exe" ( call :log "ERROR: android not downloaded" & goto :fail )
 
     call :log "install android module..."
@@ -97,18 +98,21 @@ if not defined UNITY (
     )
 )
 
-rem 4) Vse esche net -> dialog vybora fayla
+rem 4) Posledniy shans - dialog vybora (ochischaem put ot kashek i CR)
 if not defined UNITY (
     call :log "otkryvayu dialog vybora Unity.exe..."
     powershell -NoProfile -Command "Add-Type -AssemblyName System.Windows.Forms; $f=New-Object System.Windows.Forms.OpenFileDialog; $f.Filter='Unity Editor|Unity.exe'; $f.Title='Select Unity.exe'; if($f.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK){ $f.FileName }" > "%TEMP%\unity_picker.txt" 2>nul
     if exist "%TEMP%\unity_picker.txt" (
         set /p UNITY=<"%TEMP%\unity_picker.txt"
+        set "UNITY=!UNITY:"=!"
         if not exist "!UNITY!" set "UNITY="
     )
 )
 
-if not defined UNITY (
-    call :log "FATAL: Unity ne naydena"
+:haveunity
+if not defined UNITY goto :fail
+if not exist "!UNITY!" (
+    call :log "UNITY ukazivaet ne na fayl: !UNITY!"
     goto :fail
 )
 
@@ -145,7 +149,8 @@ call :log "build exit code = %RC%"
 echo.
 if %RC% neq 0 (
     echo [ERROR] Sborga upala (kod %RC%). Smotri build_android.log i build_bootstrap.log.
-    echo Chastye prichiny: Android-modul ne doustanovilsya, licenziya ne aktivna, net interneta.
+    echo Chastye prichiny: Android-modul ne doustanovilsya, licenziya ne aktivna, net interneta,
+    echo libo proekt v puti s kirillicey (peremesti v C:\survival\).
 ) else (
     echo [OK] Gotovo! APK: %PROJECT%Build\Android\3D-Survival-Game.apk
 )
