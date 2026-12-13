@@ -47,13 +47,48 @@ jobs:
       - name: Download the upstream PC game source
         run: git clone --depth 1 --branch v160.8 https://github.com/Anuken/Mindustry.git "$RUNNER_TEMP/Mindustry"
 
+      - name: Prefer the Google-hosted Maven Central mirror
+        working-directory: ${{ runner.temp }}/Mindustry
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          source = Path.cwd()
+          mirror = "https://maven-central.storage-download.googleapis.com/maven2/"
+          settings = source / "settings.gradle"
+          settings.write_text(
+              "pluginManagement {\n"
+              "    repositories {\n"
+              f"        maven {{ url = '{mirror}' }}\n"
+              "        gradlePluginPortal()\n"
+              "        google()\n"
+              "    }\n"
+              "}\n\n"
+              + settings.read_text()
+          )
+
+          for build_file in source.rglob("build.gradle"):
+              contents = build_file.read_text()
+              contents, replacements = re.subn(
+                  r"(?m)^(\s*)mavenCentral\(\)\s*$",
+                  lambda match: (
+                      f"{match.group(1)}maven {{ url = '{mirror}' }}\n"
+                      f"{match.group(1)}mavenCentral()"
+                  ),
+                  contents,
+              )
+              if replacements:
+                  build_file.write_text(contents)
+          PY
+
       - name: Build upstream Android app from source
         id: mindustry-build
         continue-on-error: true
         working-directory: ${{ runner.temp }}/Mindustry
         run: |
           set -o pipefail
-          ./gradlew --no-daemon --stacktrace android:assembleDebug -PnoLocalArc -Pbuildversion=160.8 2>&1 | tee "$RUNNER_TEMP/mindustry-build.log"
+          ./gradlew --no-daemon --max-workers=2 --stacktrace android:assembleDebug -PnoLocalArc -Pbuildversion=160.8 2>&1 | tee "$RUNNER_TEMP/mindustry-build.log"
 
       - name: Preserve Gradle diagnostics if the build fails
         if: steps.mindustry-build.outcome == 'failure'
@@ -80,6 +115,9 @@ jobs:
             exit 1
           fi
           cp "$apk" android-port/Mindustry-Android-v160.8.apk
+          unzip -tq android-port/Mindustry-Android-v160.8.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose android-port/Mindustry-Android-v160.8.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging android-port/Mindustry-Android-v160.8.apk | grep "name='io.anuke.mindustry'"
           (cd android-port && sha256sum Mindustry-Android-v160.8.apk > Mindustry-Android-v160.8.apk.sha256)
           ls -lh android-port/Mindustry-Android-v160.8.apk android-port/Mindustry-Android-v160.8.apk.sha256
 
