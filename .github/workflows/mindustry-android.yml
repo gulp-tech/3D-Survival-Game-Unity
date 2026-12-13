@@ -8,6 +8,7 @@ on:
     paths:
       - .github/workflows/mindustry-android.yml
       - android-port/pc-game/**
+      - android-port/verify-apk-dex.py
 
 permissions:
   contents: write
@@ -103,6 +104,18 @@ jobs:
           android_contents = android_contents.replace("minifyEnabled = true", 'minifyEnabled = name != "debug"', 1)
           android_contents = android_contents.replace("shrinkResources = true", 'shrinkResources = name != "debug"', 1)
           android_contents = android_contents.replace("minSdkVersion 21", "minSdkVersion 24", 1)
+
+          # Arc's composite project marks unsafe.jar as compileOnly and only merges it
+          # into its standalone jar. Android consumes the project/classes variant, so
+          # Java16Buffers and UnsafeBuffers otherwise never reach the APK's DEX files.
+          android_dependency = '    implementation project(":core")\n'
+          runtime_helpers = (
+              "    // Required at runtime: Arc's project variant does not include unsafe.jar.\n"
+              '    implementation files(rootProject.file("../Arc/arc-core/unsafe/unsafe.jar"))\n'
+          )
+          if android_dependency not in android_contents:
+              raise SystemExit("Could not find the Android core dependency to add Arc's runtime helper jar.")
+          android_contents = android_contents.replace(android_dependency, android_dependency + runtime_helpers, 1)
           android_build.write_text(android_contents)
           PY
 
@@ -148,6 +161,7 @@ jobs:
           fi
           cp "$apk" android-port/Mindustry-Android-v160.8.apk
           unzip -tq android-port/Mindustry-Android-v160.8.apk
+          python3 android-port/verify-apk-dex.py android-port/Mindustry-Android-v160.8.apk
           unzip -Z1 android-port/Mindustry-Android-v160.8.apk > "$RUNNER_TEMP/mindustry-apk-contents.txt"
           grep -qxF 'assets/sprites/sprites.aatls' "$RUNNER_TEMP/mindustry-apk-contents.txt"
           grep -qxF 'assets/sprites/fallback/sprites.aatls' "$RUNNER_TEMP/mindustry-apk-contents.txt"
