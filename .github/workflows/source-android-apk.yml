@@ -12,7 +12,7 @@ on:
       - Assets/Survival 3D/**
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-apk:
@@ -72,14 +72,29 @@ jobs:
           mkdir -p artifacts
           cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/3D-Survival-Game-Android.apk
           sha256sum artifacts/3D-Survival-Game-Android.apk > artifacts/SHA256SUMS.txt
-          ls -lh artifacts
+          cp artifacts/3D-Survival-Game-Android.apk ../3D-Survival-Game-Android.apk
+          (cd .. && sha256sum 3D-Survival-Game-Android.apk > 3D-Survival-Game-Android.apk.sha256)
+          ls -lh ../3D-Survival-Game-Android.apk ../3D-Survival-Game-Android.apk.sha256
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: 3D-Survival-Game-Android-APK
           path: |
-            android-port/web/artifacts/3D-Survival-Game-Android.apk
-            android-port/web/artifacts/SHA256SUMS.txt
+            android-port/3D-Survival-Game-Android.apk
+            android-port/3D-Survival-Game-Android.apk.sha256
           if-no-files-found: error
           retention-days: 30
+
+      - name: Save the APK in the current branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f android-port/3D-Survival-Game-Android.apk
+          git add android-port/3D-Survival-Game-Android.apk.sha256
+          if git diff --cached --quiet; then
+            echo "The current branch already contains this APK."
+            exit 0
+          fi
+          git commit -m "Attach source-derived Android APK [skip ci]"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

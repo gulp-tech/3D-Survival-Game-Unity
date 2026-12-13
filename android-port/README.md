@@ -14,6 +14,6 @@ npm run android:apk
 
 The APK is written to `android-port/web/android/app/build/outputs/apk/debug/app-debug.apk`.
 
-The GitHub Actions workflow `Build Source-Derived Android APK` builds the same APK and publishes it as a downloadable workflow artifact. The Unity Editor and Unity license are not needed for this source-derived build.
+The GitHub Actions workflow `Build Source-Derived Android APK` builds the same APK, publishes a workflow artifact, and saves a copy at `android-port/3D-Survival-Game-Android.apk` on this branch. The Unity Editor and Unity license are not needed for this source-derived build.
 
 The APK is a debug build signed with Gradle's default debug key, intended for sideloading/testing. It is not the original Unity-generated APK and is not suitable for Play Store publishing without a separately signed release build.
