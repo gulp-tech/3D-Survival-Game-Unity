@@ -1,9 +1,8 @@
 name: Build Android APK
 
+# Запуск вручную (Actions -> Run workflow). Требует секретов с Unity-лицензией.
 on:
-  workflow_dispatch:        # run manually from the Actions tab
-  push:
-    branches: [arena/b6f99147-3d-survival-game-unity]
+  workflow_dispatch:
 
 jobs:
   build:
@@ -32,11 +31,9 @@ jobs:
         with:
           unityVersion: 2020.3.35f1
           targetPlatform: Android
-          buildMethod: ''
-          allowDirtyBuild: true
-          androidAppBundle: false
           buildName: 3D-Survival-Game
           versioning: None
+          allowDirtyBuild: true
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
