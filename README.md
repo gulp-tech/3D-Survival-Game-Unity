@@ -56,7 +56,7 @@ Open the cloned repository in unity.
 
 The Android build runs in landscape and creates touch controls at runtime: a left virtual joystick, right-side drag-to-look area, Jump, Attack/Place, Use, Build/Rotate, Inventory, and Pause buttons. The touch controls respect the device safe area, the existing canvases scale for landscape displays, and the Android quality profile lowers expensive shadows and multisampling.
 
-To build locally, use Unity 2020.3.35f1 with Android Build Support (SDK, NDK, and OpenJDK), let Package Manager resolve `Packages/manifest.json`, then build the enabled Menu and Game scenes for Android. The GitHub Actions workflow at `.github/workflows/android-build.yml` builds an APK and publishes a prerelease; it needs either an Actions secret named `UNITY_LICENSE` or both `UNITY_EMAIL` and `UNITY_PASSWORD` for Unity activation.
+To build locally, use Unity 2020.3.35f1 with Android Build Support (SDK, NDK, and OpenJDK), let Package Manager resolve `Packages/manifest.json`, then build the enabled Menu and Game scenes for Android. The manually triggered GitHub Actions workflow at `.github/workflows/android-build.yml` builds an APK and publishes a prerelease. It requires `UNITY_EMAIL` and `UNITY_PASSWORD`, plus either `UNITY_LICENSE` containing a Unity `.ulf` Personal license file or `UNITY_SERIAL` for a Professional license. Unity account credentials alone are not sufficient for CI activation.
 
 ### Controls :
  Move  :&nbsp;&nbsp; W, A, S, D or arrow keys. <br>
