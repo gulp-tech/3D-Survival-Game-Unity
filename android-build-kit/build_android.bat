@@ -8,9 +8,10 @@ echo [%date% %time%] === 3D Survival Game APK builder start === > "%LOG%"
 rem ============================================================================
 rem  3D Survival Game (Geriye Donus) - Android APK builder for WINDOWS
 rem  SBORKA (bez avto-zagruzki Unity): nahodit uzhe ustanovlennuyu Unity
-rem  2020.3.35f1 + Android Build Support i sobiraet APK.
-rem  Licenziya aktivruetsya po Unity ID (email/parol) - sprosim pri zapuske
-rem  libo polozhi ih v unity_account.txt (stroka 1 = email, stroka 2 = parol).
+rem  (2020.3.35f1 ILI 6000.7.0f1 / Unity 6.7) + Android Build Support i sobiraet APK.
+rem  Licenziya aktivruetsya odin raz vruchnuyu (vhod v Unity, 2FA), batch
+rem  prosto sobiraet. Email/parol iz unity_account.txt ne obyazatelni pri
+rem  uzhe aktivirovannoy licenzii.
 rem  VAZHNO: proekt dolzhen lezhat v puti BEZ kirillici (napr. C:\survival\).
 rem  Logi: build_bootstrap.log i build_android.log.
 rem ============================================================================
@@ -41,8 +42,11 @@ set "UNITY="
 
 rem Poisk uzhe ustanovlennoy Unity (Unity Hub / standartnie puti / PATH)
 for %%p in (
+    "C:\Program Files\Unity\Hub\Editor\6000.7.0f1\Editor\Unity.exe"
     "C:\Program Files\Unity\Hub\Editor\2020.3.35f1\Editor\Unity.exe"
+    "C:\Unity\Hub\Editor\6000.7.0f1\Editor\Unity.exe"
     "C:\Unity\Hub\Editor\2020.3.35f1\Editor\Unity.exe"
+    "%ProgramFiles%\Unity\Hub\Editor\6000.7.0f1\Editor\Unity.exe"
     "%ProgramFiles%\Unity\Hub\Editor\2020.3.35f1\Editor\Unity.exe"
     "C:\Program Files\Unity\Editor\Unity.exe"
     "C:\Unity\Editor\Unity.exe"
