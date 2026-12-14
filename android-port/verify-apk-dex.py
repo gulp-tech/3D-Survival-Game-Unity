@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that the Arc runtime helper classes are defined in an Android APK's DEX."""
+"""Check that the Arc runtime helpers and the FPS feature class are in the Android APK's DEX."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from pathlib import Path
 REQUIRED_CLASSES = {
     "Larc/util/Java16Buffers;",
     "Larc/util/UnsafeBuffers;",
+    "Lmindustry/graphics/FpsMode;",
 }
 
 

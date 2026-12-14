@@ -1,9 +1,0 @@
-{
-  "appId": "com.gulptech.survival3d",
-  "appName": "3D Survival Game",
-  "webDir": "dist",
-  "android": {
-    "backgroundColor": "#122328",
-    "allowMixedContent": false
-  }
-}

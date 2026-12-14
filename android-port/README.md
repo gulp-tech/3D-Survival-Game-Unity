@@ -1,19 +1,39 @@
-# Android port
+# Mindustry Android build
 
-This is a source-derived Android build of the Unity survival project, reimagined as a first-person astronaut expedition on Aster-9. The landscape, full-screen Capacitor shell reuses the exported Unity scene, models, textures, items, recipes, and structures, with a procedural space sky, five selectable EVA suit palettes, an astronaut visor HUD, and first-person suit arms. All game files are bundled locally; gameplay does not require a server or an internet connection.
+This repository builds upstream Mindustry v160.8 for Android and adds phone-oriented improvements plus an experimental first-person astronaut mode. It is unrelated to the removed Unity survival prototype. Mindustry's original top-down view remains the default and can be restored at any time.
 
-## Build an installable debug APK
+## Supported build: GitHub Actions
 
-Requirements: Node.js 22+, Python 3, JDK 21, Android SDK platform/build-tools 35.
+Run the **Mindustry Android APK** workflow from this branch (or push a change to `android-port/pc-game/`). It checks out Mindustry v160.8 and the matching Arc source commit, applies the patch in `pc-game/apply-phone-features.py`, prepares the Android Gradle build, packs the game sprites, builds and verifies the debug APK, then uploads the `Mindustry-Android-v160.8` artifact and publishes the APK plus SHA-256 file on this branch.
+
+The workflow verifies the Android package ID, minimum SDK, APK signature, both sprite atlases, the five astronaut skins and hands texture, and the FPS/Arc class definitions in DEX. Build logs are retained on the branch if compilation fails. The Android build uses JDK 17 and Android SDK platform/build-tools 36.
+
+## Local build (advanced)
+
+Requirements: Git, Python 3, JDK 17, Android SDK platform 36/build-tools 36.0.0; set `ANDROID_HOME` or `ANDROID_SDK_ROOT`. The Android workflow is the canonical recipe because it also pins the matching Arc checkout and applies the Gradle/SDK compatibility adjustments needed by this upstream tag.
+
+From this repository's root, prepare sibling source checkouts as the workflow does:
 
 ```sh
-cd android-port/web
-npm ci
-npm run android:apk
+git clone --depth 1 --branch v160.8 https://github.com/Anuken/Mindustry.git Mindustry-v160.8
+git clone https://github.com/Anuken/Arc.git Arc
+git -C Arc fetch --depth=1 origin 7445105cd2683daf5b9ac7033ebb07265d3e814d
+git -C Arc checkout --detach 7445105cd2683daf5b9ac7033ebb07265d3e814d
+python3 android-port/pc-game/apply-phone-features.py Mindustry-v160.8
 ```
 
-The APK is written to `android-port/web/android/app/build/outputs/apk/debug/app-debug.apk`.
+Then reproduce the **Prepare upstream sources for the Android build** and **Use a Gradle version supported by Mindustry's Android plugin** steps in `.github/workflows/mindustry-android.yml`, and run:
 
-The GitHub Actions workflow `Build Source-Derived Android APK` builds the same APK, publishes a workflow artifact, and saves a copy at `android-port/3D-Survival-Game-Android.apk` on this branch. The Unity Editor and Unity license are not needed for this source-derived build.
+```sh
+cd Mindustry-v160.8
+./gradlew --no-daemon --max-workers=2 :tools:pack -Pbuildversion=160.8
+./gradlew --no-daemon --max-workers=2 android:assembleDebug -Pbuildversion=160.8
+```
 
-The APK is a debug build signed with Gradle's default debug key, intended for sideloading/testing. It is not the original Unity-generated APK and is not suitable for Play Store publishing without a separately signed release build.
+The workflow locates the resulting APK under `android/build/outputs/apk/debug/`; its exact filename depends on the Gradle variant.
+
+## Optional first-person mode
+
+Enable **Settings → Game → First-person astronaut mode**. On desktop, **F3** toggles the view; on a phone, the overlay provides movement, look, fire, and mine controls. The selector offers exactly five astronaut suit colors and is disabled while connected to multiplayer. When first-person mode is enabled, the selected color is mapped to Mindustry's existing player color sent during connection. No custom network protocol or remote texture transfer is added.
+
+The renderer and input implementation are experimental and need in-game validation on both desktop and Android. If the mode is not enabled, the original Mindustry renderer and controls remain in use. Source and textures are maintained in `pc-game/`.

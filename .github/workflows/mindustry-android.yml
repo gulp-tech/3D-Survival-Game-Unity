@@ -1,4 +1,4 @@
-name: Build Mindustry Android Port
+name: Mindustry Android APK
 
 on:
   workflow_dispatch:
@@ -119,7 +119,7 @@ jobs:
           android_build.write_text(android_contents)
           PY
 
-      - name: Apply mobile guide and save-recovery improvements
+      - name: Apply mobile and first-person source patches
         run: python3 android-port/pc-game/apply-phone-features.py "$RUNNER_TEMP/Mindustry"
 
       - name: Use a Gradle version supported by Mindustry's Android plugin
@@ -136,6 +136,13 @@ jobs:
           set -o pipefail
           ./gradlew --no-daemon --max-workers=2 --stacktrace :tools:pack -Pbuildversion=160.8 2>&1 | tee "$RUNNER_TEMP/mindustry-build.log"
           grep -q "Compiling with localArc" "$RUNNER_TEMP/mindustry-build.log"
+          atlas="core/assets/sprites/sprites.aatls"
+          for sprite in fps-astronaut-0 fps-astronaut-1 fps-astronaut-2 fps-astronaut-3 fps-astronaut-4 fps-first-person-hands; do
+            if ! grep -aqF "$sprite" "$atlas"; then
+              echo "::error::Packed sprite atlas is missing $sprite."
+              exit 1
+            fi
+          done
           ./gradlew --no-daemon --max-workers=2 --stacktrace android:assembleDebug -Pbuildversion=160.8 2>&1 | tee -a "$RUNNER_TEMP/mindustry-build.log"
 
       - name: Preserve Gradle diagnostics if the build fails
@@ -145,7 +152,7 @@ jobs:
           cp "$RUNNER_TEMP/mindustry-build.log" android-port/build-logs/gradle-build.log
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add android-port/build-logs/gradle-build.log
+          git add -f android-port/build-logs/gradle-build.log
           if ! git diff --cached --quiet; then
             git commit -m "Capture Mindustry Android build diagnostics [skip ci]"
             git push origin "HEAD:${GITHUB_REF_NAME}"
@@ -168,6 +175,15 @@ jobs:
           unzip -Z1 android-port/Mindustry-Android-v160.8.apk > "$RUNNER_TEMP/mindustry-apk-contents.txt"
           grep -qxF 'assets/sprites/sprites.aatls' "$RUNNER_TEMP/mindustry-apk-contents.txt"
           grep -qxF 'assets/sprites/fallback/sprites.aatls' "$RUNNER_TEMP/mindustry-apk-contents.txt"
+          for atlas in assets/sprites/sprites.aatls assets/sprites/fallback/sprites.aatls; do
+            unzip -p android-port/Mindustry-Android-v160.8.apk "$atlas" > "$RUNNER_TEMP/$(echo "$atlas" | tr '/' '-')"
+            for sprite in fps-astronaut-0 fps-astronaut-1 fps-astronaut-2 fps-astronaut-3 fps-astronaut-4 fps-first-person-hands; do
+              if ! grep -aqF "$sprite" "$RUNNER_TEMP/$(echo "$atlas" | tr '/' '-')"; then
+                echo "::error::APK sprite atlas $atlas is missing $sprite."
+                exit 1
+              fi
+            done
+          done
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose android-port/Mindustry-Android-v160.8.apk
           badging="$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging android-port/Mindustry-Android-v160.8.apk)"
           printf '%s\n' "$badging" | grep -F "name='io.anuke.mindustry'"
