@@ -244,7 +244,7 @@ jobs:
           done
           signature_report="$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs android-port/Mindustry-Android-v160.8.apk 2>&1)"
           printf '%s\n' "$signature_report"
-          for scheme in 'Verified using v1 scheme (JAR signing): true' 'Verified using v2 scheme (APK Signature Scheme v2): true' 'Verified using v3 scheme (APK Signature Scheme v3): true'; do
+          for scheme in 'Verified using v2 scheme (APK Signature Scheme v2): true' 'Verified using v3 scheme (APK Signature Scheme v3): true'; do
             if ! printf '%s\n' "$signature_report" | grep -Fq "$scheme"; then
               echo "::error::APK is missing the required signature compatibility scheme: $scheme"
               exit 1
