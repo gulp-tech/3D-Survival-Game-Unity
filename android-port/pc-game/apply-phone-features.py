@@ -7,6 +7,8 @@ import shutil
 import sys
 from pathlib import Path
 
+from alpha_bleed import bleed_transparent_rgb
+
 
 PLAYER_ANIMATION_FRAMES = {"walk": 9, "run": 9, "jump": 10, "shoot": 4, "hit": 10}
 HANDS_ANIMATION_FRAMES = {"walk": 10, "run": 10, "jump": 10, "shoot": 10, "reload": 9}
@@ -17,6 +19,7 @@ ENGLISH_STRINGS = {
     "phone.guide.name": "Phone Quick Guide",
     "phone.guide.text": (
         "[accent]Touch controls[]\\n"
+        "• In first-person play, drag the left stick to move and swipe the right side to look. Hold Fire or Mine; holding Run accelerates. Select a block, then tap Build/Run or the world to place it.\\n"
         "• Tap ore or a block to interact. Hold and drag to place conveyor lines.\\n"
         "• Double-tap a friendly unit to control it. Use the Command button to select units, then tap a destination.\\n"
         "• If buttons are too small, open Settings → Graphics → UI Scaling. A restart may be required.\\n\\n"
@@ -43,6 +46,7 @@ ENGLISH_STRINGS = {
     "fps.skin.4": "Nova",
     "fps.skin.locked": "Disconnect before changing your multiplayer skin.",
     "fps.hud.run": "RUN",
+    "fps.hud.build": "BUILD",
     "fps.hud.mine": "MINE",
     "fps.hud.fire": "FIRE",
     "fps.hud.loading": "Loading Aster-9 first-person view...",
@@ -68,6 +72,7 @@ RUSSIAN_STRINGS = {
     "phone.guide.name": "Справка: игра на телефоне",
     "phone.guide.text": (
         "[accent]Управление касанием[]\\n"
+        "• В виде от первого лица ведите левый джойстик для движения и свайпайте правой стороной для обзора. Удерживайте «Огонь» или «Копать»; «Бег» ускоряет. Выберите блок, затем нажмите «Строить»/«Бег» или цель в мире.\\n"
         "• Нажмите на руду или блок, чтобы взаимодействовать. Удерживайте палец и ведите его, чтобы прокладывать конвейеры.\\n"
         "• Дважды коснитесь дружественной боевой единицы, чтобы управлять ею. Нажмите «Командовать», выделите отряд и коснитесь цели.\\n"
         "• Если кнопки мелкие, откройте «Настройки → Графика → Масштаб пользовательского интерфейса». Может потребоваться перезапуск.\\n"
@@ -95,6 +100,7 @@ RUSSIAN_STRINGS = {
     "fps.skin.4": "Нова",
     "fps.skin.locked": "Отключитесь от сетевой игры, чтобы сменить скин.",
     "fps.hud.run": "БЕГ",
+    "fps.hud.build": "СТРОИТЬ",
     "fps.hud.mine": "КОПАТЬ",
     "fps.hud.fire": "ОГОНЬ",
     "fps.hud.loading": "Загрузка вида от первого лица...",
@@ -137,7 +143,9 @@ def copy_prepared_frames(
         asset = prepared_root / group / action / f"frame-{index:02d}.png"
         if not asset.is_file():
             raise SystemExit(f"Missing selected/cleaned animation frame: {asset}")
-        shutil.copyfile(asset, sprite_dir / f"{sprite_prefix}-{index:02d}.png")
+        destination = sprite_dir / f"{sprite_prefix}-{index:02d}.png"
+        shutil.copyfile(asset, destination)
+        bleed_transparent_rgb(destination)
 
 
 def append_bundle(path: Path, additions: dict[str, str]) -> None:
@@ -171,12 +179,16 @@ def apply_fps(source: Path) -> None:
         asset = port / "assets" / f"fps-astronaut-{index}.png"
         if not asset.is_file():
             raise SystemExit(f"Missing one of the five astronaut skins: {asset}")
-        shutil.copyfile(asset, sprite_dir / asset.name)
+        destination = sprite_dir / asset.name
+        shutil.copyfile(asset, destination)
+        bleed_transparent_rgb(destination)
 
     hands = port / "assets" / "fps-first-person-hands.png"
     if not hands.is_file():
         raise SystemExit(f"Missing first-person hands texture: {hands}")
-    shutil.copyfile(hands, sprite_dir / hands.name)
+    hands_destination = sprite_dir / hands.name
+    shutil.copyfile(hands, hands_destination)
+    bleed_transparent_rgb(hands_destination)
 
     prepared = port / "assets/prepared"
     for action, count in PLAYER_ANIMATION_FRAMES.items():

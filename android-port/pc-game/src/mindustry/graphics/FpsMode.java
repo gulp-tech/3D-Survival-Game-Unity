@@ -13,6 +13,7 @@ import arc.util.*;
 import mindustry.*;
 import mindustry.content.*;
 import mindustry.core.World;
+import mindustry.entities.units.*;
 import mindustry.gen.*;
 import mindustry.input.*;
 import mindustry.ui.Fonts;
@@ -27,8 +28,15 @@ public class FpsMode{
     private static final float viewTiles = 30f;
     private static final float lookSensitivity = 0.13f;
     private static final Color backgroundColor = Color.valueOf("08111d");
-    private static final Color fogColor = Color.valueOf("384454");
+    private static final Color skyTopColor = Color.valueOf("4b83b2");
+    private static final Color skyHorizonColor = Color.valueOf("c0dce6");
+    private static final Color cloudColor = Color.valueOf("e6f2f7");
+    private static final Color runButtonColor = Color.valueOf("6ad0cf");
+    private static final Color mineButtonColor = Color.valueOf("f1c36f");
+    private static final Color fireButtonColor = Color.valueOf("ff806c");
+    private static final Color fogColor = Color.valueOf("536779");
     private static final Color unknownFloorColor = Color.valueOf("27313f");
+    private static final float joystickDeadzone = 0.08f;
     private static final String[] playerActions = {"walk", "run", "jump", "shoot", "hit"};
     private static final int[] playerActionFrameCounts = {9, 9, 10, 4, 10};
     private static final String[] handsActions = {"walk", "run", "jump", "shoot", "reload"};
@@ -69,9 +77,10 @@ public class FpsMode{
     private static Unit trackedUnit;
     private static float yaw, pitch = -27f;
     private static float touchMoveX, touchMoveY;
-    private static boolean sprinting;
+    private static boolean sprinting, buildOnRunPointer, lookDragged;
     private static int movePointer = -1, lookPointer = -1, firePointer = -1, minePointer = -1, runPointer = -1;
-    private static int moveStartX, moveStartY, lookLastX, lookLastY;
+    private static float moveStartX, moveStartY;
+    private static int lookStartX, lookStartY, lookLastX, lookLastY;
     private static boolean desktopShoot, desktopMine;
     private static Tile activeMineTile;
 
@@ -138,7 +147,7 @@ public class FpsMode{
         }
         movePointer = lookPointer = firePointer = minePointer = runPointer = -1;
         touchMoveX = touchMoveY = 0f;
-        sprinting = false;
+        sprinting = buildOnRunPointer = lookDragged = false;
         desktopShoot = desktopMine = false;
         activeMineTile = null;
     }
@@ -156,7 +165,8 @@ public class FpsMode{
             trackedUnit = unit;
             float mapCenterX = world.width() * tilesize / 2f;
             float mapCenterY = world.height() * tilesize / 2f;
-            yaw = Angles.angle(unit.x, unit.y, mapCenterX, mapCenterY);
+            // Camera yaw zero looks north (+Y), while Mindustry's unit angle zero points east (+X).
+            yaw = 90f - Angles.angle(unit.x, unit.y, mapCenterX, mapCenterY);
             pitch = -27f;
         }
 
@@ -168,7 +178,7 @@ public class FpsMode{
 
         float moveX = typing ? 0f : mobile ? (movePointer >= 0 ? touchMoveX : 0f) : Core.input.axis(Binding.moveX);
         float moveY = typing ? 0f : mobile ? (movePointer >= 0 ? touchMoveY : 0f) : Core.input.axis(Binding.moveY);
-        sprinting = !typing && (mobile ? runPointer >= 0 : Core.input.keyDown(Binding.boost));
+        sprinting = !typing && (mobile ? runPointer >= 0 && !buildOnRunPointer : Core.input.keyDown(Binding.boost));
         float forwardX = Mathf.sinDeg(yaw), forwardY = Mathf.cosDeg(yaw);
         float rightX = Mathf.cosDeg(yaw), rightY = -Mathf.sinDeg(yaw);
 
@@ -176,7 +186,7 @@ public class FpsMode{
         if(move.len2() > 1f) move.nor();
         move.scl(unit.speed() * (sprinting ? 1.4f : 1f));
         unit.moveAt(move);
-        unit.lookAt(yaw);
+        unit.lookAt(90f - yaw);
 
         updateCamera(unit);
         updateAim(unit);
@@ -294,6 +304,7 @@ public class FpsMode{
         Draw.flush();
         Draw.proj(0f, 0f, Core.graphics.getWidth(), Core.graphics.getHeight());
         Draw.reset();
+        drawSky();
         drawGround();
         drawStructuresAndUnits();
         Draw.flush();
@@ -418,6 +429,45 @@ public class FpsMode{
         );
     }
 
+    /** Fills the otherwise empty camera background with a cool planetary atmosphere and soft clouds. */
+    private static void drawSky(){
+        float width = Core.graphics.getWidth(), height = Core.graphics.getHeight();
+        int bands = 96;
+        float bandHeight = height / bands;
+        for(int i = 0; i < bands; i++){
+            float t = (i + 0.5f) / bands;
+            Color band = Tmp.c1.set(skyHorizonColor).lerp(skyTopColor, Mathf.pow(t, 0.9f));
+            Draw.color(band);
+            Fill.rect(width / 2f, bandHeight * (i + 0.5f), width + 2f, bandHeight + 1f);
+        }
+
+        float sunX = width * 0.79f, sunY = height * 0.82f, sunRadius = height * 0.045f;
+        Draw.color(0.70f, 0.87f, 0.97f, 0.10f);
+        Fill.circle(sunX, sunY, sunRadius * 2.2f);
+        Draw.color(0.83f, 0.93f, 0.99f, 0.20f);
+        Fill.circle(sunX, sunY, sunRadius * 1.45f);
+        Draw.color(0.94f, 0.98f, 1f, 0.94f);
+        Fill.circle(sunX, sunY, sunRadius);
+
+        for(int i = 0; i < 7; i++){
+            float x = width * ((i * 0.197f + 0.07f) % 1f);
+            float y = height * (0.64f + (i % 3) * 0.035f);
+            float scale = height * (0.035f + (i % 2) * 0.012f);
+            drawSkyCloud(x, y, scale);
+        }
+        Draw.color();
+    }
+
+    private static void drawSkyCloud(float x, float y, float scale){
+        Draw.color(cloudColor.r, cloudColor.g, cloudColor.b, 0.12f);
+        Fill.circle(x - scale * 1.05f, y - scale * 0.12f, scale * 0.72f);
+        Fill.circle(x - scale * 0.35f, y + scale * 0.18f, scale * 0.92f);
+        Fill.circle(x + scale * 0.48f, y + scale * 0.10f, scale * 1.05f);
+        Fill.circle(x + scale * 1.25f, y - scale * 0.10f, scale * 0.72f);
+        Draw.color(cloudColor.r, cloudColor.g, cloudColor.b, 0.08f);
+        Fill.circle(x + scale * 0.02f, y - scale * 0.34f, scale * 0.74f);
+    }
+
     private static void drawGround(){
         float radius = Math.max(tilesize * viewTiles, Math.max(fpCamera.position.z * 3f, tilesize * 10f));
         float radius2 = radius * radius;
@@ -447,10 +497,13 @@ public class FpsMode{
                 if(floor.variantRegions != null && floor.variantRegions.length > 0){
                     region = floor.variantRegions[floor.variant(tile.x, tile.y, floor.variantRegions.length)];
                 }
+                float distanceFade = Mathf.clamp((Mathf.sqrt(dx * dx + dy * dy) - tilesize * 7f) / (tilesize * 20f)) * 0.72f;
+                Color floorTint = Tmp.c1.set(visible ? Color.white : fogColor).lerp(skyHorizonColor, distanceFade);
                 if(region != null && Core.atlas.isFound(region)){
-                    drawFloorTile(region, tile.worldx(), tile.worldy(), 0f, tilesize, visible ? Color.white : fogColor);
+                    drawFloorTile(region, tile.worldx(), tile.worldy(), 0f, tilesize, floorTint);
                 }else if(white != null){
-                    drawFloorTile(white, tile.worldx(), tile.worldy(), 0f, tilesize, visible ? floor.mapColor : fogColor);
+                    floorTint.set(visible ? floor.mapColor : fogColor).lerp(skyHorizonColor, distanceFade);
+                    drawFloorTile(white, tile.worldx(), tile.worldy(), 0f, tilesize, floorTint);
                 }
             }
         }
@@ -469,7 +522,9 @@ public class FpsMode{
                     region = overlay.variantRegions[overlay.variant(tile.x, tile.y, overlay.variantRegions.length)];
                 }
                 if(region != null && Core.atlas.isFound(region)){
-                    drawFloorTile(region, tile.worldx(), tile.worldy(), 0.045f, tilesize, Color.white);
+                    float distanceFade = Mathf.clamp((Mathf.sqrt(dx * dx + dy * dy) - tilesize * 7f) / (tilesize * 20f)) * 0.48f;
+                    Color overlayTint = Tmp.c1.set(Color.white).lerp(skyHorizonColor, distanceFade);
+                    drawFloorTile(region, tile.worldx(), tile.worldy(), 0.045f, tilesize, overlayTint);
                 }
             }
         }
@@ -588,6 +643,44 @@ public class FpsMode{
         for(WorldSprite sprite : drawQueue){
             drawBillboard(sprite);
         }
+        drawBuildPreview();
+    }
+
+    private static Block selectedBlock(){
+        return control == null || control.input == null ? null : control.input.block;
+    }
+
+    private static Tile aimedBuildTile(Block block){
+        if(block == null || world == null) return null;
+        return world.tile(World.toTile(aim.x - block.offset), World.toTile(aim.y - block.offset));
+    }
+
+    private static boolean canPlaceSelectedBlock(Block block, Tile tile){
+        return block != null && tile != null && player != null && control != null && control.input != null
+            && Build.validPlace(block, player.team(), tile.x, tile.y, control.input.rotation);
+    }
+
+    private static void placeSelectedBlock(){
+        if(player == null || control == null || control.input == null) return;
+        Unit unit = player.unit();
+        Block block = selectedBlock();
+        Tile tile = aimedBuildTile(block);
+        if(unit == null || !unit.isValid() || !canPlaceSelectedBlock(block, tile)) return;
+        BuildPlan plan = new BuildPlan(tile.x, tile.y, control.input.rotation, block);
+        if(block.saveConfig) plan.config = block.lastConfig;
+        block.onNewPlan(plan);
+        unit.addBuild(plan);
+    }
+
+    private static void drawBuildPreview(){
+        Block block = selectedBlock();
+        Tile tile = aimedBuildTile(block);
+        if(tile == null) return;
+
+        boolean valid = canPlaceSelectedBlock(block, tile);
+        Color tint = Tmp.c2.set(valid ? Pal.accent : Pal.remove);
+        tint.a = 0.30f;
+        drawFloorTile(Core.atlas.white(), tile.worldx(), tile.worldy(), 0.12f, tilesize * block.size, tint);
     }
 
     private static TextureRegion playerFrame(Unit unit, Player other, float gait){
@@ -646,7 +739,7 @@ public class FpsMode{
     }
 
     private static float joystickX(float width){
-        return width * 0.21f;
+        return width * 0.17f;
     }
 
     private static float joystickY(float height){
@@ -654,11 +747,15 @@ public class FpsMode{
     }
 
     private static float joystickRadius(float width, float height){
-        return Math.min(width, height) * 0.095f;
+        return Math.min(width, height) * 0.105f;
     }
 
     private static float actionButtonY(float height){
-        return height * 0.20f;
+        return height * 0.19f;
+    }
+
+    private static float runButtonY(float height){
+        return height * 0.31f;
     }
 
     private static float actionButtonRadius(float width, float height){
@@ -692,12 +789,13 @@ public class FpsMode{
 
         // Fit the complete wide arm texture inside the safe bottom edge on both portrait and landscape phones.
         if(local != null && local.isValid() && handsRegion != null){
-            float handsWidth = Math.min(width * 0.74f, height * 0.96f);
+            float handsWidth = Math.min(width * 1.05f, height * 1.80f);
             float handsHeight = handsWidth * handsRegion.height / Math.max(1f, handsRegion.width);
-            float handsY = handsHeight / 2f + height * 0.022f + bob * 0.25f;
+            float handsY = handsHeight / 2f + height * 0.022f + bob * 0.35f;
             TextureRegion currentHands = handsFrame(local, gait);
-            Draw.color(skinColors[selectedSkin()]);
-            Draw.rect(currentHands == null ? handsRegion : currentHands, centerX + bob * 0.35f, handsY, handsWidth, handsHeight);
+            // Preserve the source's suit colors; tinting the full overlay made gloves and the gun look muddy.
+            Draw.color(Color.white);
+            Draw.rect(currentHands == null ? handsRegion : currentHands, centerX + bob * 0.45f, handsY, handsWidth, handsHeight);
             if(player != null && player.shooting){
                 drawMuzzleFlash(centerX + handsWidth * 0.035f, handsY + handsHeight * 0.78f, handsWidth);
             }
@@ -728,9 +826,10 @@ public class FpsMode{
 
             float radius = actionButtonRadius(width, height);
             float buttonY = actionButtonY(height);
-            drawActionButton(runButtonX(width), buttonY, radius, Core.bundle.get("fps.hud.run"), runPointer >= 0);
-            drawActionButton(mineButtonX(width), buttonY, radius, Core.bundle.get("fps.hud.mine"), minePointer >= 0);
-            drawActionButton(fireButtonX(width), buttonY, radius * 1.08f, Core.bundle.get("fps.hud.fire"), firePointer >= 0);
+            String runLabel = selectedBlock() == null ? Core.bundle.get("fps.hud.run") : Core.bundle.get("fps.hud.build");
+            drawActionButton(runButtonX(width), runButtonY(height), radius, runLabel, runPointer >= 0, runButtonColor);
+            drawActionButton(mineButtonX(width), buttonY, radius, Core.bundle.get("fps.hud.mine"), minePointer >= 0, mineButtonColor);
+            drawActionButton(fireButtonX(width), buttonY, radius * 1.16f, Core.bundle.get("fps.hud.fire"), firePointer >= 0, fireButtonColor);
         }else{
             Fonts.outline.setColor(Pal.accent);
             Fonts.outline.draw(Core.bundle.get("fps.hud.desktop"), width / 2f, height - 18f * uiScale, Align.center);
@@ -741,11 +840,11 @@ public class FpsMode{
         Lines.stroke(1f);
     }
 
-    private static void drawActionButton(float x, float y, float radius, String label, boolean pressed){
-        if(pressed) Draw.color(0.10f, 0.42f, 0.52f, 0.97f);
+    private static void drawActionButton(float x, float y, float radius, String label, boolean pressed, Color buttonColor){
+        if(pressed) Draw.color(buttonColor.r * 0.42f, buttonColor.g * 0.42f, buttonColor.b * 0.42f, 0.98f);
         else Draw.color(0.025f, 0.045f, 0.075f, 0.94f);
         Fill.circle(x, y, radius);
-        Draw.color(Pal.accent.r, Pal.accent.g, Pal.accent.b, 0.98f);
+        Draw.color(buttonColor.r, buttonColor.g, buttonColor.b, 0.98f);
         Lines.stroke(Math.max(2f, radius * 0.045f));
         Lines.circle(x, y, radius);
         Fonts.outline.setColor(Color.white);
@@ -857,13 +956,16 @@ public class FpsMode{
                 minePointer = pointer;
                 return true;
             }
-            if(runPointer < 0 && insideCircle(screenX, bottomY, runButtonX(screenWidth), actionButtonY(screenHeight), buttonRadius)){
+            if(runPointer < 0 && insideCircle(screenX, bottomY, runButtonX(screenWidth), runButtonY(screenHeight), buttonRadius)){
                 runPointer = pointer;
+                buildOnRunPointer = selectedBlock() != null;
+                sprinting = !buildOnRunPointer;
                 return true;
             }
 
-            float stickRadius = joystickRadius(screenWidth, screenHeight) * 1.5f;
-            if(movePointer < 0 && insideCircle(screenX, bottomY, joystickX(screenWidth), joystickY(screenHeight), stickRadius)){
+            float stickRadius = joystickRadius(screenWidth, screenHeight) * 1.55f;
+            boolean leftThumbZone = screenX <= screenWidth * 0.43f && screenY >= screenHeight * 0.52f;
+            if(movePointer < 0 && (insideCircle(screenX, bottomY, joystickX(screenWidth), joystickY(screenHeight), stickRadius) || leftThumbZone)){
                 movePointer = pointer;
                 moveStartX = screenX;
                 moveStartY = screenY;
@@ -875,8 +977,9 @@ public class FpsMode{
             if(isUi(screenX, screenY)) return false;
             if(lookPointer < 0 && screenX > screenWidth * 0.43f){
                 lookPointer = pointer;
-                lookLastX = screenX;
-                lookLastY = screenY;
+                lookDragged = false;
+                lookStartX = lookLastX = screenX;
+                lookStartY = lookLastY = screenY;
                 return true;
             }
             return false;
@@ -890,17 +993,22 @@ public class FpsMode{
                 float x = (screenX - moveStartX) / radius;
                 float y = (moveStartY - screenY) / radius;
                 float length = Mathf.sqrt(x * x + y * y);
-                if(length > 1f){
-                    x /= length;
-                    y /= length;
+                if(length <= joystickDeadzone){
+                    touchMoveX = touchMoveY = 0f;
+                }else{
+                    float strength = (Math.min(length, 1f) - joystickDeadzone) / (1f - joystickDeadzone);
+                    float scale = strength / length;
+                    touchMoveX = x * scale;
+                    touchMoveY = y * scale;
                 }
-                touchMoveX = x;
-                touchMoveY = y;
                 return true;
             }
             if(pointer == lookPointer){
-                yaw += (screenX - lookLastX) * lookSensitivity;
-                pitch = Mathf.clamp(pitch - (screenY - lookLastY) * lookSensitivity, -62f, 26f);
+                int deltaX = screenX - lookLastX, deltaY = screenY - lookLastY;
+                int totalX = screenX - lookStartX, totalY = screenY - lookStartY;
+                if(totalX * totalX + totalY * totalY > 64) lookDragged = true;
+                yaw += deltaX * lookSensitivity;
+                pitch = Mathf.clamp(pitch - deltaY * lookSensitivity, -62f, 26f);
                 lookLastX = screenX;
                 lookLastY = screenY;
                 return true;
@@ -916,7 +1024,9 @@ public class FpsMode{
                 return active();
             }
             if(pointer == lookPointer){
+                if(!lookDragged && selectedBlock() != null) placeSelectedBlock();
                 lookPointer = -1;
+                lookDragged = false;
                 return active();
             }
             if(pointer == firePointer){
@@ -928,7 +1038,9 @@ public class FpsMode{
                 return active();
             }
             if(pointer == runPointer){
+                if(buildOnRunPointer) placeSelectedBlock();
                 runPointer = -1;
+                buildOnRunPointer = false;
                 sprinting = false;
                 return active();
             }

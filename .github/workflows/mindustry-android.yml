@@ -138,6 +138,9 @@ jobs:
           android_build.write_text(android_contents)
           PY
 
+      - name: Test transparent-edge texture cleanup
+        run: python3 -m unittest discover -s android-port/pc-game -p 'test_*.py' -v
+
       - name: Validate selected animation and effect assets
         run: python3 android-port/pc-game/prepare-art.py --validate-only
 
