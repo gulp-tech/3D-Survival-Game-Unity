@@ -360,7 +360,7 @@ def apply_branding(source: Path) -> None:
     replace_once(
         app_strings,
         '<string name="app_name">Mindustry</string>',
-        '<string name="app_name">Aster-9: Frontier</string>',
+        '<string name="app_name">Aster-9: Frontier Preview</string>',
     )
 
     manifest = source / "android/AndroidManifest.xml"

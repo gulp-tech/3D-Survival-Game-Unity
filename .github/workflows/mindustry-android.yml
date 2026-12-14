@@ -1,4 +1,4 @@
-name: "Aster-9: Frontier Android APK"
+name: "Aster-9: Frontier Preview Android APK"
 
 on:
   workflow_dispatch:
@@ -8,6 +8,7 @@ on:
     paths:
       - .github/workflows/mindustry-android.yml
       - android-port/pc-game/**
+      - android-port/aster9-preview.p12
       - android-port/verify-apk-dex.py
 
 permissions:
@@ -15,7 +16,7 @@ permissions:
 
 jobs:
   build-mindustry:
-    name: "Build Aster-9: Frontier from Mindustry v160.8"
+    name: "Build Aster-9: Frontier Preview from Mindustry v160.8"
     runs-on: ubuntu-24.04
     steps:
       - name: Check out this port's build files
@@ -105,14 +106,14 @@ jobs:
           android_contents = android_contents.replace("shrinkResources = true", 'shrinkResources = name != "debug"', 1)
           android_contents = android_contents.replace("minSdkVersion 21", "minSdkVersion 24", 1)
 
-          # Give the rebranded fork its own package identity so it can install alongside
-          # the official Mindustry app without a package-signature collision.
+          # Keep the preview app side-by-side with the previously installed Aster-9 build.
+          # Its fixed debug keystore below also allows future preview APKs to update in place.
           old_application_id = 'applicationId "io.anuke.mindustry"'
           if old_application_id not in android_contents:
               raise SystemExit("Could not find Mindustry's Android applicationId to make Aster-9 unique.")
           android_contents = android_contents.replace(
               old_application_id,
-              'applicationId "com.gulptech.aster9frontier"',
+              'applicationId "com.gulptech.aster9frontier.preview"',
               1,
           )
           old_launcher = "'io.anuke.mindustry/mindustry.android.AndroidLauncher'"
@@ -120,7 +121,7 @@ jobs:
               raise SystemExit("Could not find the Android launcher task to update its package ID.")
           android_contents = android_contents.replace(
               old_launcher,
-              "'com.gulptech.aster9frontier/mindustry.android.AndroidLauncher'",
+              "'com.gulptech.aster9frontier.preview/mindustry.android.AndroidLauncher'",
               1,
           )
 
@@ -202,21 +203,16 @@ jobs:
           aligned_apk="$RUNNER_TEMP/mindustry-debug-16kb-aligned.apk"
           mv android-port/Mindustry-Android-v160.8.apk "$unaligned_apk"
           "$ANDROID_HOME/build-tools/36.0.0/zipalign" -P 16 -f 4 "$unaligned_apk" "$aligned_apk"
-          debug_keystore="$RUNNER_TEMP/aster9-debug.keystore"
-          keytool -genkeypair -noprompt \
-            -keystore "$debug_keystore" \
-            -storetype JKS \
-            -storepass android \
-            -alias aster9debug \
-            -keypass android \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Aster-9 Debug,O=Gulp-Tech,OU=Android,C=RU"
+          debug_keystore="$GITHUB_WORKSPACE/android-port/aster9-preview.p12"
+          if [ ! -s "$debug_keystore" ]; then
+            echo "::error::The stable Aster-9 preview signing keystore is missing."
+            exit 1
+          fi
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign \
             --ks "$debug_keystore" \
-            --ks-pass pass:android \
-            --key-pass pass:android \
+            --ks-type PKCS12 \
+            --ks-pass pass:aster9debug \
+            --key-pass pass:aster9debug \
             --ks-key-alias aster9debug \
             --out android-port/Mindustry-Android-v160.8.apk \
             "$aligned_apk"
@@ -238,8 +234,8 @@ jobs:
           done
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose android-port/Mindustry-Android-v160.8.apk
           badging="$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging android-port/Mindustry-Android-v160.8.apk)"
-          printf '%s\n' "$badging" | grep -F "name='com.gulptech.aster9frontier'"
-          printf '%s\n' "$badging" | grep -F "application-label:'Aster-9: Frontier'"
+          printf '%s\n' "$badging" | grep -F "name='com.gulptech.aster9frontier.preview'"
+          printf '%s\n' "$badging" | grep -F "application-label:'Aster-9: Frontier Preview'"
           printf '%s\n' "$badging" | grep -F "sdkVersion:'24'"
           (cd android-port && sha256sum Mindustry-Android-v160.8.apk > Mindustry-Android-v160.8.apk.sha256)
           ls -lh android-port/Mindustry-Android-v160.8.apk android-port/Mindustry-Android-v160.8.apk.sha256
@@ -247,7 +243,7 @@ jobs:
       - name: Upload the installable APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Aster-9-Frontier-Android-v160.8
+          name: Aster-9-Frontier-Preview-Android-v160.8
           path: |
             android-port/Mindustry-Android-v160.8.apk
             android-port/Mindustry-Android-v160.8.apk.sha256
@@ -260,18 +256,18 @@ jobs:
         run: |
           tag="android-v160.8-${GITHUB_SHA:0:12}"
           apk="android-port/Mindustry-Android-v160.8.apk"
-          release_apk="android-port/Aster-9-Frontier-v160.8-16kb.apk"
+          release_apk="android-port/Aster-9-Frontier-Preview-v160.8-16kb.apk"
           release_checksum="${release_apk}.sha256"
           cp "$apk" "$release_apk"
           (cd android-port && sha256sum "$(basename "$release_apk")" > "$(basename "$release_checksum")")
-          title="Aster-9: Frontier Android v160.8 (${GITHUB_SHA:0:12})"
-          notes="Installable Android debug APK built from ${GITHUB_REF_NAME} at commit ${GITHUB_SHA}. It uses package ID com.gulptech.aster9frontier and 16 KiB-aligned native-library entries for newer Android devices. The APK and SHA-256 checksum are attached below."
+          title="Aster-9: Frontier Preview Android v160.8 (${GITHUB_SHA:0:12})"
+          notes="Installable Aster-9 Android preview debug APK built from ${GITHUB_REF_NAME} at commit ${GITHUB_SHA}. It uses side-by-side package ID com.gulptech.aster9frontier.preview and 16 KiB-aligned native-library entries for newer Android devices. The APK and SHA-256 checksum are attached below."
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" "$release_apk" "$release_checksum" --clobber
           else
             gh release create "$tag" "$release_apk" "$release_checksum" --title "$title" --notes "$notes" --latest
           fi
-          echo "Direct APK download: https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}/Aster-9-Frontier-v160.8-16kb.apk"
+          echo "Direct APK download: https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}/Aster-9-Frontier-Preview-v160.8-16kb.apk"
 
       - name: Keep the APK on the current branch when it fits GitHub's file limit
         run: |
@@ -279,7 +275,7 @@ jobs:
           apk_size="$(stat -c '%s' "$apk")"
           echo "Built APK size: ${apk_size} bytes"
           if [ "$apk_size" -ge 100000000 ]; then
-            echo "::notice::This APK exceeds the safe per-file size for GitHub repositories. The current build and SHA-256 remain available in the Aster-9-Frontier-Android-v160.8 Actions artifact."
+            echo "::notice::This APK exceeds the safe per-file size for GitHub repositories. The current build and SHA-256 remain available in the Aster-9-Frontier-Preview-Android-v160.8 Actions artifact."
             exit 0
           fi
           git config user.name "github-actions[bot]"
