@@ -105,6 +105,25 @@ jobs:
           android_contents = android_contents.replace("shrinkResources = true", 'shrinkResources = name != "debug"', 1)
           android_contents = android_contents.replace("minSdkVersion 21", "minSdkVersion 24", 1)
 
+          # Give the rebranded fork its own package identity so it can install alongside
+          # the official Mindustry app without a package-signature collision.
+          old_application_id = 'applicationId "io.anuke.mindustry"'
+          if old_application_id not in android_contents:
+              raise SystemExit("Could not find Mindustry's Android applicationId to make Aster-9 unique.")
+          android_contents = android_contents.replace(
+              old_application_id,
+              'applicationId "com.gulptech.aster9frontier"',
+              1,
+          )
+          old_launcher = "'io.anuke.mindustry/mindustry.android.AndroidLauncher'"
+          if old_launcher not in android_contents:
+              raise SystemExit("Could not find the Android launcher task to update its package ID.")
+          android_contents = android_contents.replace(
+              old_launcher,
+              "'com.gulptech.aster9frontier/mindustry.android.AndroidLauncher'",
+              1,
+          )
+
           # Arc's composite project marks unsafe.jar as compileOnly and only merges it
           # into its standalone jar. Android consumes the project/classes variant, so
           # Java16Buffers and UnsafeBuffers otherwise never reach the APK's DEX files.
@@ -191,7 +210,7 @@ jobs:
           done
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose android-port/Mindustry-Android-v160.8.apk
           badging="$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging android-port/Mindustry-Android-v160.8.apk)"
-          printf '%s\n' "$badging" | grep -F "name='io.anuke.mindustry'"
+          printf '%s\n' "$badging" | grep -F "name='com.gulptech.aster9frontier'"
           printf '%s\n' "$badging" | grep -F "application-label:'Aster-9: Frontier'"
           printf '%s\n' "$badging" | grep -F "sdkVersion:'24'"
           (cd android-port && sha256sum Mindustry-Android-v160.8.apk > Mindustry-Android-v160.8.apk.sha256)

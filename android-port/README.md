@@ -1,6 +1,6 @@
 # Aster-9: Frontier — Android build
 
-The Android APK is generated from upstream Mindustry v160.8 and carries Aster-9 branding, a custom space menu, an online create/join flow, mobile quality-of-life updates, and first-person astronaut gameplay. In-game camera and controls are always first-person; there is no top-down gameplay toggle or fallback. Menus remain conventional 2D UI.
+The Android APK is generated from upstream Mindustry v160.8 and carries Aster-9 branding, a custom space menu, an online create/join flow, mobile quality-of-life updates, and first-person astronaut gameplay. It uses the distinct Android package ID `com.gulptech.aster9frontier` so it can coexist with the official Mindustry app instead of colliding with its package signature. In-game camera and controls are always first-person; there is no top-down gameplay toggle or fallback. Menus remain conventional 2D UI.
 
 ## Online play and hosting
 
