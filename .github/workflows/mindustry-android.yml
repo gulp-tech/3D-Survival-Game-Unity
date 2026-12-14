@@ -207,11 +207,18 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Keep the APK on the current branch
+      - name: Keep the APK on the current branch when it fits GitHub's file limit
         run: |
+          apk="android-port/Mindustry-Android-v160.8.apk"
+          apk_size="$(stat -c '%s' "$apk")"
+          echo "Built APK size: ${apk_size} bytes"
+          if [ "$apk_size" -ge 100000000 ]; then
+            echo "::notice::This APK exceeds the safe per-file size for GitHub repositories. The current build and SHA-256 remain available in the Aster-9-Frontier-Android-v160.8 Actions artifact."
+            exit 0
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f android-port/Mindustry-Android-v160.8.apk
+          git add -f "$apk"
           git add android-port/Mindustry-Android-v160.8.apk.sha256
           if [ -f android-port/build-logs/gradle-build.log ]; then
             git rm android-port/build-logs/gradle-build.log
