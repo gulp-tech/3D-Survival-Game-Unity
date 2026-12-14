@@ -1,4 +1,4 @@
-name: Mindustry Android APK
+name: "Aster-9: Frontier Android APK"
 
 on:
   workflow_dispatch:
@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   build-mindustry:
-    name: Build Mindustry v160.8 for Android
+    name: "Build Aster-9: Frontier from Mindustry v160.8"
     runs-on: ubuntu-24.04
     steps:
       - name: Check out this port's build files
@@ -137,7 +137,7 @@ jobs:
           ./gradlew --no-daemon --max-workers=2 --stacktrace :tools:pack -Pbuildversion=160.8 2>&1 | tee "$RUNNER_TEMP/mindustry-build.log"
           grep -q "Compiling with localArc" "$RUNNER_TEMP/mindustry-build.log"
           atlas="core/assets/sprites/sprites.aatls"
-          for sprite in fps-astronaut-0 fps-astronaut-1 fps-astronaut-2 fps-astronaut-3 fps-astronaut-4 fps-first-person-hands; do
+          for sprite in aster9-menu-space fps-astronaut-0 fps-astronaut-1 fps-astronaut-2 fps-astronaut-3 fps-astronaut-4 fps-first-person-hands; do
             if ! grep -aqF "$sprite" "$atlas"; then
               echo "::error::Packed sprite atlas is missing $sprite."
               exit 1
@@ -177,7 +177,7 @@ jobs:
           grep -qxF 'assets/sprites/fallback/sprites.aatls' "$RUNNER_TEMP/mindustry-apk-contents.txt"
           for atlas in assets/sprites/sprites.aatls assets/sprites/fallback/sprites.aatls; do
             unzip -p android-port/Mindustry-Android-v160.8.apk "$atlas" > "$RUNNER_TEMP/$(echo "$atlas" | tr '/' '-')"
-            for sprite in fps-astronaut-0 fps-astronaut-1 fps-astronaut-2 fps-astronaut-3 fps-astronaut-4 fps-first-person-hands; do
+            for sprite in aster9-menu-space fps-astronaut-0 fps-astronaut-1 fps-astronaut-2 fps-astronaut-3 fps-astronaut-4 fps-first-person-hands; do
               if ! grep -aqF "$sprite" "$RUNNER_TEMP/$(echo "$atlas" | tr '/' '-')"; then
                 echo "::error::APK sprite atlas $atlas is missing $sprite."
                 exit 1
@@ -187,6 +187,7 @@ jobs:
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose android-port/Mindustry-Android-v160.8.apk
           badging="$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging android-port/Mindustry-Android-v160.8.apk)"
           printf '%s\n' "$badging" | grep -F "name='io.anuke.mindustry'"
+          printf '%s\n' "$badging" | grep -F "application-label:'Aster-9: Frontier'"
           printf '%s\n' "$badging" | grep -F "sdkVersion:'24'"
           (cd android-port && sha256sum Mindustry-Android-v160.8.apk > Mindustry-Android-v160.8.apk.sha256)
           ls -lh android-port/Mindustry-Android-v160.8.apk android-port/Mindustry-Android-v160.8.apk.sha256
@@ -194,7 +195,7 @@ jobs:
       - name: Upload the installable APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Mindustry-Android-v160.8
+          name: Aster-9-Frontier-Android-v160.8
           path: |
             android-port/Mindustry-Android-v160.8.apk
             android-port/Mindustry-Android-v160.8.apk.sha256

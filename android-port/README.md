@@ -1,12 +1,18 @@
-# Mindustry Android build
+# Aster-9: Frontier — Android build
 
-This repository builds upstream Mindustry v160.8 for Android and adds phone-oriented improvements plus an experimental first-person astronaut mode. It is unrelated to the removed Unity survival prototype. Mindustry's original top-down view remains the default and can be restored at any time.
+The Android APK is generated from upstream Mindustry v160.8 and carries Aster-9 branding, a custom space menu, an online create/join flow, mobile quality-of-life updates, and an optional experimental first-person astronaut mode. Mindustry's original top-down strategy gameplay is still the core of the game and remains the default view.
 
-## Supported build: GitHub Actions
+## Online play and hosting
 
-Run the **Mindustry Android APK** workflow from this branch (or push a change to `android-port/pc-game/`). It checks out Mindustry v160.8 and the matching Arc source commit, applies the patch in `pc-game/apply-phone-features.py`, prepares the Android Gradle build, packs the game sprites, builds and verifies the debug APK, then uploads the `Mindustry-Android-v160.8` artifact and publishes the APK plus SHA-256 file on this branch.
+From the main menu choose **Сетевая игра / Online**. To host, choose **Создать сервер**, select a map, then **Создать сервер на этой карте**. The host dialog lets you name the server, choose a port, enter the public address and copy an `aster9://` invite. To join, use the public server browser or add the host's `IP:port` under **Найти / добавить сервер**. Opening an invite link on Android starts the installed game and prompts to connect.
 
-The workflow verifies the Android package ID, minimum SDK, APK signature, both sprite atlases, the five astronaut skins and hands texture, and the FPS/Arc class definitions in DEX. Build logs are retained on the branch if compilation fails. The Android build uses JDK 17 and Android SDK platform/build-tools 36.
+A host on another home network must have a publicly reachable IP/domain and forward the chosen game port (default **6567**, **TCP and UDP**) to the Android device. Local Wi-Fi discovery does not cross the Internet. Some mobile carriers and ISPs use CGNAT or block inbound traffic; for those networks direct hosting will fail and a public VPS/relay is needed. The repository does not yet include or operate a hosted relay or dynamic global lobby directory; public custom sessions are shared by address/invite. Never expose a server on an untrusted network without considering access and moderation.
+
+## GitHub Actions build
+
+Run the **Aster-9: Frontier Android APK** workflow from this branch (or push a change to `android-port/pc-game/`). It checks out Mindustry v160.8 and the matching Arc source commit, applies `pc-game/apply-phone-features.py`, prepares the Android Gradle build, packs and checks the custom sprites, builds and verifies the debug APK, then uploads the `Aster-9-Frontier-Android-v160.8` artifact and publishes the APK plus SHA-256 file on this branch.
+
+The workflow verifies the Android package ID, minimum SDK, APK signature, both sprite atlases, the Aster-9 menu art, five astronaut skins, hands texture, and FPS/online classes in DEX. Build logs are retained on the branch if compilation fails. The Android build uses JDK 17 and Android SDK platform/build-tools 36.
 
 ## Local build (advanced)
 
@@ -30,10 +36,8 @@ cd Mindustry-v160.8
 ./gradlew --no-daemon --max-workers=2 android:assembleDebug -Pbuildversion=160.8
 ```
 
-The workflow locates the resulting APK under `android/build/outputs/apk/debug/`; its exact filename depends on the Gradle variant.
-
 ## Optional first-person mode
 
-Enable **Settings → Game → First-person astronaut mode**. On desktop, **F3** toggles the view; on a phone, the overlay provides movement, look, fire, and mine controls. The selector offers exactly five astronaut suit colors and is disabled while connected to multiplayer. When first-person mode is enabled, the selected color is mapped to Mindustry's existing player color sent during connection. No custom network protocol or remote texture transfer is added.
+Enable **Settings → Game → First-person astronaut mode**. On desktop, **F3** toggles the view; on Android, the overlay provides movement, look, fire, and mine controls. The selector offers exactly five astronaut suit colors and is disabled while connected to multiplayer. When enabled, the selected color maps to Mindustry's existing player color sent during connection; no custom network protocol or remote texture transfer is added.
 
-The renderer and input implementation are experimental and need in-game validation on both desktop and Android. If the mode is not enabled, the original Mindustry renderer and controls remain in use. Source and textures are maintained in `pc-game/`.
+The renderer and input implementation are experimental and still need in-game validation on desktop and Android. Source, custom menu art, and textures are maintained in `pc-game/`.

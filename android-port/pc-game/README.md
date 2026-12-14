@@ -1,11 +1,13 @@
-# Mindustry Android source patch
+# Aster-9: Frontier source patch
 
-This directory contains source additions for the Mindustry v160.8 Android build. It is not a separate PC game or a Unity project.
+This directory contains the source additions and assets applied to a clean Mindustry v160.8 checkout by `apply-phone-features.py`.
 
-- Upstream: `Anuken/Mindustry` tag `v160.8`, commit `19a0f40d44514f4802a8b79770456e7e32e34da0`.
-- Patch script: `apply-phone-features.py`; applies the phone guide/save-recovery changes and copies the experimental first-person mode and six textures into a clean checkout.
-- First-person source: `src/mindustry/graphics/FpsMode.java`.
-- Visual assets: five suit color choices (`assets/fps-astronaut-0.png` through `-4.png`) and the hands overlay (`assets/fps-first-person-hands.png`).
-- Build and validation instructions: [`../README.md`](../README.md).
+- `src/mindustry/graphics/FpsMode.java` — optional experimental first-person camera, controls, HUD, and five astronaut suit choices.
+- `src/mindustry/ui/dialogs/AsterOnlineDialog.java` — online landing page and create-map/host flow.
+- `assets/aster9-menu-space.png`, `assets/aster9-logo.png`, `assets/aster9-app-icon.png` — custom title screen, logo, and Android launcher icon.
+- `assets/fps-astronaut-0.png` through `fps-astronaut-4.png`, plus `fps-first-person-hands.png` — five suit palettes and hands overlay.
+- The host dialog supports a separate server display name and a copyable `aster9://host:port` invite link. Joining still uses Mindustry's native network protocol.
 
-The F3 desktop toggle, touch controls, renderer integration, and multiplayer skin display are experimental and have not yet been validated by compiling and launching the game. When first-person mode is enabled, the selected multiplayer skin maps to the existing player connection color; it does not add a network protocol for exchanging custom skins.
+The host's game port (default 6567) must be forwarded on both TCP and UDP for players outside the local network. CGNAT/mobile networks need a separately deployed public VPS or relay; this repository does not operate one and does not yet provide dynamic server registration. See [`../README.md`](../README.md) for hosting notes and build instructions.
+
+The patch retains Mindustry's original content and GPL attribution. The first-person view and touch controls are experimental and have not yet been validated by launching the Android game.

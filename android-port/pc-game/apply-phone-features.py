@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply Android quality-of-life and optional first-person features to Mindustry v160.8."""
+"""Apply Android, first-person, Aster-9 branding, and online-hosting patches to Mindustry v160.8."""
 
 from __future__ import annotations
 
@@ -42,6 +42,20 @@ ENGLISH_STRINGS = {
     "fps.hud.mine": "MINE",
     "fps.hud.fire": "FIRE",
     "fps.hud.desktop": "WASD move · Mouse look · Left mouse fires · Right mouse mines · F3 toggles FPS",
+    "a9.menu.subtitle": "FRONTIER PROTOCOL · {0}",
+    "a9.online": "Online",
+    "a9.online.title": "Aster-9 Network",
+    "a9.online.summary": "Join a public game or launch an expedition with friends. Choose a map, then host it from your Android device.",
+    "a9.online.join": "Browse / join servers",
+    "a9.online.create": "Create a server",
+    "a9.online.help": "Remote players need your public address. Forward the selected Mindustry port for both TCP and UDP on your router. Carrier-grade NAT or restricted mobile networks need a public VPS/relay; this build does not provide one.",
+    "a9.online.disconnect": "Disconnect from the current session before creating another server.",
+    "a9.server.create": "Host this map",
+    "a9.server.name": "Server name",
+    "a9.server.default-name": "Aster-9 Expedition",
+    "a9.public-address": "Public address",
+    "a9.invite.copy": "Copy invite link",
+    "a9.invite.no-address": "Enter your public IP address or domain first. The host must be reachable from the internet.",
 }
 
 RUSSIAN_STRINGS = {
@@ -79,6 +93,20 @@ RUSSIAN_STRINGS = {
     "fps.hud.mine": "ДОБЫЧА",
     "fps.hud.fire": "ОГОНЬ",
     "fps.hud.desktop": "WASD — движение · Мышь — обзор · ЛКМ — огонь · ПКМ — добыча · F3 — вид FPS",
+    "a9.menu.subtitle": "ПРОТОКОЛ ФРОНТИРА · {0}",
+    "a9.online": "Сетевая игра",
+    "a9.online.title": "Сеть «Астер-9»",
+    "a9.online.summary": "Подключайтесь к открытым серверам или создайте экспедицию с друзьями. Выберите карту и запустите сервер прямо на Android.",
+    "a9.online.join": "Найти / добавить сервер",
+    "a9.online.create": "Создать сервер",
+    "a9.online.help": "Для входа игроков из другого дома укажите внешний IP-адрес или домен и настройте проброс игрового порта по TCP и UDP на роутере. При CGNAT или запрете входящих подключений мобильным оператором понадобится VPS/relay; в этой сборке такого сервиса пока нет.",
+    "a9.online.disconnect": "Перед созданием сервера отключитесь от текущей сетевой игры.",
+    "a9.server.create": "Создать сервер на этой карте",
+    "a9.server.name": "Название сервера",
+    "a9.server.default-name": "Экспедиция «Астер-9»",
+    "a9.public-address": "Внешний адрес",
+    "a9.invite.copy": "Скопировать приглашение",
+    "a9.invite.no-address": "Сначала укажите внешний IP-адрес или домен. Сервер должен быть доступен из интернета.",
 }
 
 
@@ -99,6 +127,17 @@ def append_bundle(path: Path, additions: dict[str, str]) -> None:
     section = "\n\n# Android guide, save recovery and optional FPS mode.\n"
     section += "\n".join(f"{key} = {value}" for key, value in additions.items())
     path.write_text(text.rstrip() + section + "\n", encoding="utf-8")
+
+
+def replace_between(path: Path, start: str, end: str, replacement: str) -> None:
+    text = path.read_text(encoding="utf-8")
+    if text.count(start) != 1 or text.count(end) != 1:
+        raise SystemExit(f"Expected one source region in {path}: {start!r} .. {end!r}")
+    start_index = text.index(start)
+    end_index = text.index(end, start_index)
+    if end_index <= start_index:
+        raise SystemExit(f"Invalid source region in {path}: {start!r} .. {end!r}")
+    path.write_text(text[:start_index] + replacement + text[end_index:], encoding="utf-8")
 
 
 def apply_fps(source: Path) -> None:
@@ -234,6 +273,216 @@ def apply_fps(source: Path) -> None:
         '            var c = new ConnectPacket();\n',
         '            FpsMode.prepareConnection();\n'
         '            var c = new ConnectPacket();\n',
+    )
+
+
+def apply_branding(source: Path) -> None:
+    port = Path(__file__).resolve().parent
+    assets = port / "assets"
+    sprites = source / "core/assets-raw/sprites"
+    (sprites / "ui").mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(assets / "aster9-menu-space.png", sprites / "aster9-menu-space.png")
+    shutil.copyfile(assets / "aster9-logo.png", sprites / "ui/logo.png")
+
+    icon = source / "android/res/drawable-nodpi/aster9_icon.png"
+    icon.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(assets / "aster9-app-icon.png", icon)
+
+    app_strings = source / "android/res/values/strings.xml"
+    replace_once(
+        app_strings,
+        '<string name="app_name">Mindustry</string>',
+        '<string name="app_name">Aster-9: Frontier</string>',
+    )
+
+    manifest = source / "android/AndroidManifest.xml"
+    replace_once(
+        manifest,
+        '            android:icon="@mipmap/ic_launcher"\n'
+        '            android:roundIcon="@mipmap/ic_launcher_round"',
+        '            android:icon="@drawable/aster9_icon"\n'
+        '            android:roundIcon="@drawable/aster9_icon"',
+    )
+    replace_once(
+        manifest,
+        '                <data android:scheme="mindustry"/>',
+        '                <data android:scheme="mindustry"/>\n'
+        '                <data android:scheme="aster9"/>',
+    )
+
+    launcher = source / "android/src/mindustry/android/AndroidLauncher.java"
+    replace_once(
+        launcher,
+        '                if("mindustry".equalsIgnoreCase(scheme)){ //open a server URL',
+        '                if("mindustry".equalsIgnoreCase(scheme) || "aster9".equalsIgnoreCase(scheme)){ //open a server URL',
+    )
+
+    renderer = source / "core/src/mindustry/graphics/MenuRenderer.java"
+    replace_once(
+        renderer,
+        '    public MenuRenderer(){\n'
+        '        Time.mark();\n'
+        '        generate();\n'
+        '        cache();\n'
+        '        Log.debug("Time to generate menu: @", Time.elapsed());\n'
+        '    }\n',
+        '    public MenuRenderer(){\n'
+        '    }\n',
+    )
+    replace_between(
+        renderer,
+        '    public void render(){\n',
+        '    private void drawFlyers(){\n',
+        '    public void render(){\n'
+        '        float screenWidth = Core.graphics.getWidth();\n'
+        '        float screenHeight = Core.graphics.getHeight();\n'
+        '        if(Core.atlas.has("aster9-menu-space")){\n'
+        '            TextureRegion background = Core.atlas.find("aster9-menu-space");\n'
+        '            float scale = Math.max(screenWidth / background.width, screenHeight / background.height);\n'
+        '            Draw.color();\n'
+        '            Draw.rect(background, screenWidth / 2f, screenHeight / 2f, background.width * scale, background.height * scale);\n'
+        '        }else{\n'
+        '            Draw.color(Color.valueOf("071020"));\n'
+        '            Fill.crect(0f, 0f, screenWidth, screenHeight);\n'
+        '        }\n'
+        '        Draw.color(0f, 0f, 0f, 0.18f);\n'
+        '        Fill.crect(0f, 0f, screenWidth, screenHeight);\n'
+        '        Draw.color();\n'
+        '    }\n\n',
+    )
+    replace_once(
+        renderer,
+        '    public void dispose(){\n'
+        '        batch.dispose();\n'
+        '        shadows.dispose();\n'
+        '    }\n',
+        '    public void dispose(){\n'
+        '        if(batch != null) batch.dispose();\n'
+        '        if(shadows != null) shadows.dispose();\n'
+        '    }\n',
+    )
+
+    menu = source / "core/src/mindustry/ui/fragments/MenuFragment.java"
+    replace_once(
+        menu,
+        '        String versionText = ((Version.build == -1) ? "[#fc8140aa]" : "[#ffffffba]") + Version.combined();',
+        '        String versionText = ((Version.build == -1) ? "[#fc8140aa]" : "[#ffffffba]") + Core.bundle.format("a9.menu.subtitle", Version.combined());',
+    )
+    replace_once(
+        menu,
+        '            join = new MobileButton(Icon.add, "@joingame", () -> checkPlay(ui.join::show)),',
+        '            join = new MobileButton(Icon.host, "@a9.online", ui.asterOnline::show),',
+    )
+    replace_once(
+        menu,
+        '                        new MenuButton("@joingame", Icon.add, () -> checkPlay(ui.join::show)),',
+        '                        new MenuButton("@a9.online", Icon.host, ui.asterOnline::show),',
+    )
+
+
+def apply_online(source: Path) -> None:
+    port = Path(__file__).resolve().parent
+    online_source = port / "src/mindustry/ui/dialogs/AsterOnlineDialog.java"
+    if not online_source.is_file():
+        raise SystemExit(f"Missing Aster-9 online dialog source: {online_source}")
+    shutil.copyfile(online_source, source / "core/src/mindustry/ui/dialogs/AsterOnlineDialog.java")
+
+    ui = source / "core/src/mindustry/core/UI.java"
+    replace_once(
+        ui,
+        '    public JoinDialog join;\n'
+        '    public HostDialog host;',
+        '    public JoinDialog join;\n'
+        '    public AsterOnlineDialog asterOnline;\n'
+        '    public HostDialog host;',
+    )
+    replace_once(
+        ui,
+        '        join = new JoinDialog();\n'
+        '        discord = new DiscordDialog();',
+        '        join = new JoinDialog();\n'
+        '        asterOnline = new AsterOnlineDialog();\n'
+        '        discord = new DiscordDialog();',
+    )
+
+    map_play = source / "core/src/mindustry/ui/dialogs/MapPlayDialog.java"
+    replace_once(
+        map_play,
+        '        buttons.button("@play", Icon.play, () -> {\n'
+        '            if(playListener != null) playListener.run();\n'
+        '            control.playMap(map, rules, playtesting);\n'
+        '            hide();\n'
+        '            ui.custom.hide();\n'
+        '        }).size(210f, 64f);',
+        '        if(ui.asterOnline.createMode()){\n'
+        '            buttons.button("@a9.server.create", Icon.host, () -> {\n'
+        '                if(playListener != null) playListener.run();\n'
+        '                ui.asterOnline.hostSelectedMap();\n'
+        '                control.playMap(map, rules, playtesting);\n'
+        '                hide();\n'
+        '                ui.custom.hide();\n'
+        '            }).size(Math.min(320f, Core.graphics.getWidth() / Scl.scl(1f) - 40f), 64f);\n'
+        '        }else{\n'
+        '            buttons.button("@play", Icon.play, () -> {\n'
+        '                if(playListener != null) playListener.run();\n'
+        '                control.playMap(map, rules, playtesting);\n'
+        '                hide();\n'
+        '                ui.custom.hide();\n'
+        '            }).size(210f, 64f);\n'
+        '        }',
+    )
+
+    host = source / "core/src/mindustry/ui/dialogs/HostDialog.java"
+    replace_once(
+        host,
+        '        cont.table(t -> {\n'
+        '            t.add("@name").padRight(10);',
+        '        cont.table(t -> {\n'
+        '            t.add("@a9.server.name").padRight(10);\n'
+        '            t.field(Core.settings.getString("a9-server-name", Core.bundle.get("a9.server.default-name")), text -> {\n'
+        '                Core.settings.put("a9-server-name", text);\n'
+        '            }).grow().pad(8).get().setMaxLength(40);\n'
+        '        }).width(w).height(70f).pad(4).colspan(3);\n'
+        '        cont.row();\n\n'
+        '        cont.table(t -> {\n'
+        '            t.add("@name").padRight(10);',
+    )
+    replace_once(
+        host,
+        '        }).width(w).height(70f).pad(4).colspan(3);\n\n'
+        '        cont.row();\n\n'
+        '        cont.add().width(65f);\n\n'
+        '        cont.button("@host", () -> {',
+        '        }).width(w).height(70f).pad(4).colspan(3);\n\n'
+        '        cont.row();\n'
+        '        cont.add().width(65f);\n'
+        '        cont.table(t -> {\n'
+        '            t.add("@a9.public-address").padRight(10f);\n'
+        '            t.field(Core.settings.getString("a9-public-address", ""), text -> Core.settings.put("a9-public-address", text))\n'
+        '                .grow().pad(8f).maxTextLength(150).get();\n'
+        '        }).width(w).height(70f).pad(4f);\n'
+        '        cont.button(Icon.copy, () -> {\n'
+        '            String address = Core.settings.getString("a9-public-address", "").trim();\n'
+        '            if(address.isEmpty()){\n'
+        '                ui.showInfo("@a9.invite.no-address");\n'
+        '                return;\n'
+        '            }\n'
+        '            if(address.startsWith("aster9://")) address = address.substring("aster9://".length());\n'
+        '            if(!address.contains(":")) address += ":" + Core.settings.getInt("port", port);\n'
+        '            Core.app.setClipboardText("aster9://" + address);\n'
+        '            ui.showInfo("@copied");\n'
+        '        }).size(65f, 70f).padLeft(6f).tooltip("@a9.invite.copy");\n\n'
+        '        cont.row();\n\n'
+        '        cont.add().width(65f);\n\n'
+        '        cont.button("@host", () -> {',
+    )
+
+    network_io = source / "core/src/mindustry/net/NetworkIO.java"
+    replace_once(
+        network_io,
+        '        String name = (headless ? Config.serverName.string() : player.name);',
+        '        String name = headless ? Config.serverName.string() : Core.settings.getString("a9-server-name", Core.bundle.get("a9.server.default-name"));\n'
+        '        if(name.trim().isEmpty()) name = headless ? Config.serverName.string() : player.name;',
     )
 
 
@@ -454,6 +703,8 @@ def apply(source: Path) -> None:
     append_bundle(bundles / "bundle.properties", ENGLISH_STRINGS)
     append_bundle(bundles / "bundle_ru.properties", RUSSIAN_STRINGS)
     apply_fps(source)
+    apply_branding(source)
+    apply_online(source)
 
 
 def main() -> int:
@@ -464,7 +715,7 @@ def main() -> int:
     if not (source / "core/src/mindustry/io/SaveIO.java").is_file():
         raise SystemExit(f"Not a Mindustry source checkout: {source}")
     apply(source)
-    print(f"Applied Android mobile, save-recovery and first-person features to {source}")
+    print(f"Applied Android, save-recovery, FPS, Aster-9 branding, and online-hosting features to {source}")
     return 0
 
 

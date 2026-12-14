@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that the Arc runtime helpers and the FPS feature class are in the Android APK's DEX."""
+"""Check that Arc helpers, FPS, and Aster-9 online UI classes are in APK DEX."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ REQUIRED_CLASSES = {
     "Larc/util/Java16Buffers;",
     "Larc/util/UnsafeBuffers;",
     "Lmindustry/graphics/FpsMode;",
+    "Lmindustry/ui/dialogs/AsterOnlineDialog;",
 }
 
 
