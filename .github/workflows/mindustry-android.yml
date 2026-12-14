@@ -193,6 +193,25 @@ jobs:
             exit 1
           fi
           cp "$apk" android-port/Mindustry-Android-v160.8.apk
+          # Android 15/16 devices can use 16 KiB pages. Arc's ELF libraries are 16 KiB aligned,
+          # so align their uncompressed APK entries to 16 KiB too, then re-sign the APK.
+          unaligned_apk="$RUNNER_TEMP/mindustry-debug-unaligned.apk"
+          aligned_apk="$RUNNER_TEMP/mindustry-debug-16kb-aligned.apk"
+          mv android-port/Mindustry-Android-v160.8.apk "$unaligned_apk"
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -P 16 -f 4 "$unaligned_apk" "$aligned_apk"
+          debug_keystore="$HOME/.android/debug.keystore"
+          if [ ! -s "$debug_keystore" ]; then
+            echo "::error::Gradle did not create the Android debug keystore at $debug_keystore."
+            exit 1
+          fi
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign \
+            --ks "$debug_keystore" \
+            --ks-pass pass:android \
+            --key-pass pass:android \
+            --ks-key-alias androiddebugkey \
+            --out android-port/Mindustry-Android-v160.8.apk \
+            "$aligned_apk"
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 android-port/Mindustry-Android-v160.8.apk
           unzip -tq android-port/Mindustry-Android-v160.8.apk
           python3 android-port/verify-apk-dex.py android-port/Mindustry-Android-v160.8.apk
           unzip -Z1 android-port/Mindustry-Android-v160.8.apk > "$RUNNER_TEMP/mindustry-apk-contents.txt"
@@ -232,15 +251,18 @@ jobs:
         run: |
           tag="android-v160.8-${GITHUB_SHA:0:12}"
           apk="android-port/Mindustry-Android-v160.8.apk"
-          checksum="android-port/Mindustry-Android-v160.8.apk.sha256"
+          release_apk="android-port/Aster-9-Frontier-v160.8-16kb.apk"
+          release_checksum="${release_apk}.sha256"
+          cp "$apk" "$release_apk"
+          (cd android-port && sha256sum "$(basename "$release_apk")" > "$(basename "$release_checksum")")
           title="Aster-9: Frontier Android v160.8 (${GITHUB_SHA:0:12})"
-          notes="Installable Android debug APK built from ${GITHUB_REF_NAME} at commit ${GITHUB_SHA}. The APK and SHA-256 checksum are attached below."
+          notes="Installable Android debug APK built from ${GITHUB_REF_NAME} at commit ${GITHUB_SHA}. It uses package ID com.gulptech.aster9frontier and 16 KiB-aligned native-library entries for newer Android devices. The APK and SHA-256 checksum are attached below."
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" "$apk" "$checksum" --clobber
+            gh release upload "$tag" "$release_apk" "$release_checksum" --clobber
           else
-            gh release create "$tag" "$apk" "$checksum" --title "$title" --notes "$notes" --latest
+            gh release create "$tag" "$release_apk" "$release_checksum" --title "$title" --notes "$notes" --latest
           fi
-          echo "Direct APK download: https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}/Mindustry-Android-v160.8.apk"
+          echo "Direct APK download: https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}/Aster-9-Frontier-v160.8-16kb.apk"
 
       - name: Keep the APK on the current branch when it fits GitHub's file limit
         run: |

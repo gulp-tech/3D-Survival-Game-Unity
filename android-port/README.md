@@ -1,6 +1,6 @@
 # Aster-9: Frontier — Android build
 
-The Android APK is generated from upstream Mindustry v160.8 and carries Aster-9 branding, a custom space menu, an online create/join flow, mobile quality-of-life updates, and first-person astronaut gameplay. It uses the distinct Android package ID `com.gulptech.aster9frontier` so it can coexist with the official Mindustry app instead of colliding with its package signature. In-game camera and controls are always first-person; there is no top-down gameplay toggle or fallback. Menus remain conventional 2D UI.
+The Android APK is generated from upstream Mindustry v160.8 and carries Aster-9 branding, a custom space menu, an online create/join flow, mobile quality-of-life updates, and first-person astronaut gameplay. It uses the distinct Android package ID `com.gulptech.aster9frontier` so it can coexist with the official Mindustry app instead of colliding with its package signature. Its native libraries are packaged with 16 KiB alignment for compatibility with recent Android devices. In-game camera and controls are always first-person; there is no top-down gameplay toggle or fallback. Menus remain conventional 2D UI.
 
 ## Online play and hosting
 
@@ -12,7 +12,7 @@ A host on another home network must have a publicly reachable IP/domain and forw
 
 Run the **Aster-9: Frontier Android APK** workflow from this branch (or push a change to `android-port/pc-game/`). It checks out Mindustry v160.8 and the matching Arc source commit, validates the selected animation assets, applies `pc-game/apply-phone-features.py`, prepares the Android Gradle build, packs and checks the custom sprites, builds and verifies the debug APK, and uploads the `Aster-9-Frontier-Android-v160.8` artifact with its SHA-256 file (30-day retention). Each successful build also publishes the APK and checksum as assets on a uniquely tagged GitHub Release, so the large APK has a direct download URL. APKs below 100,000,000 bytes are also published on this branch; larger APKs stay out of Git because GitHub rejects repository files at or above its per-file size limit.
 
-The workflow verifies the Android package ID, minimum SDK, APK signature, both sprite atlases, the Aster-9 menu art, five astronaut skins, the FPS hands/online-player animations and muzzle flashes, and FPS/online classes in DEX. Build logs are retained on the branch if compilation fails. The Android build uses JDK 17 and Android SDK platform/build-tools 36.
+The workflow verifies the Android package ID, minimum SDK, APK signature, 16 KiB native-library ZIP alignment, both sprite atlases, the Aster-9 menu art, five astronaut skins, the FPS hands/online-player animations and muzzle flashes, and FPS/online classes in DEX. Build logs are retained on the branch if compilation fails. The Android build uses JDK 17 and Android SDK platform/build-tools 36.
 
 ## Local build (advanced)
 
@@ -28,7 +28,7 @@ git -C Arc checkout --detach 7445105cd2683daf5b9ac7033ebb07265d3e814d
 python3 android-port/pc-game/apply-phone-features.py Mindustry-v160.8
 ```
 
-Then reproduce the **Prepare upstream sources for the Android build** and **Use a Gradle version supported by Mindustry's Android plugin** steps in `.github/workflows/mindustry-android.yml`, and run:
+Then reproduce the **Prepare upstream sources for the Android build** and **Use a Gradle version supported by Mindustry's Android plugin** steps in `.github/workflows/mindustry-android.yml`, and run the Gradle commands below. The raw `assembleDebug` output still needs the workflow's final APK-processing step (16 KiB `zipalign`, re-signing, and verification) before it is suitable for modern devices.
 
 ```sh
 cd Mindustry-v160.8
