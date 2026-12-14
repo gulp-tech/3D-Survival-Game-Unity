@@ -265,6 +265,7 @@ jobs:
           arch: x86_64
           target: google_apis_ps16k
           profile: pixel_2
+          channel: beta
           disable-animations: true
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
           script: |
