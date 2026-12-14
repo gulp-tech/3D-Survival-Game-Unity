@@ -199,16 +199,22 @@ jobs:
           aligned_apk="$RUNNER_TEMP/mindustry-debug-16kb-aligned.apk"
           mv android-port/Mindustry-Android-v160.8.apk "$unaligned_apk"
           "$ANDROID_HOME/build-tools/36.0.0/zipalign" -P 16 -f 4 "$unaligned_apk" "$aligned_apk"
-          debug_keystore="$HOME/.android/debug.keystore"
-          if [ ! -s "$debug_keystore" ]; then
-            echo "::error::Gradle did not create the Android debug keystore at $debug_keystore."
-            exit 1
-          fi
+          debug_keystore="$RUNNER_TEMP/aster9-debug.keystore"
+          keytool -genkeypair -noprompt \
+            -keystore "$debug_keystore" \
+            -storetype JKS \
+            -storepass android \
+            -alias aster9debug \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Aster-9 Debug,O=Gulp-Tech,OU=Android,C=RU"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign \
             --ks "$debug_keystore" \
             --ks-pass pass:android \
             --key-pass pass:android \
-            --ks-key-alias androiddebugkey \
+            --ks-key-alias aster9debug \
             --out android-port/Mindustry-Android-v160.8.apk \
             "$aligned_apk"
           "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 android-port/Mindustry-Android-v160.8.apk
