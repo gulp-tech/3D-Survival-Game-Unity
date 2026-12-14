@@ -9,6 +9,8 @@ on:
       - .github/workflows/mindustry-android.yml
       - android-port/pc-game/**
       - android-port/aster9-preview.p12
+      - android-port/test_verify_apk_compatibility.py
+      - android-port/verify_apk_compatibility.py
       - android-port/verify-apk-dex.py
 
 permissions:
@@ -139,6 +141,9 @@ jobs:
           android_build.write_text(android_contents)
           PY
 
+      - name: Test Android package compatibility checks
+        run: python3 -m unittest discover -s android-port -p 'test_verify_apk_compatibility.py' -v
+
       - name: Test transparent-edge texture cleanup
         run: python3 -m unittest discover -s android-port/pc-game -p 'test_*.py' -v
 
@@ -197,7 +202,7 @@ jobs:
             exit 1
           fi
           cp "$apk" android-port/Mindustry-Android-v160.8.apk
-          # Android 15/16 devices can use 16 KiB pages. Arc's ELF libraries are 16 KiB aligned,
+          # Recent Android devices can use 16 KiB pages. Arc's ELF libraries are 16 KiB aligned,
           # so align their uncompressed APK entries to 16 KiB too, then re-sign the APK.
           unaligned_apk="$RUNNER_TEMP/mindustry-debug-unaligned.apk"
           aligned_apk="$RUNNER_TEMP/mindustry-debug-16kb-aligned.apk"
@@ -214,9 +219,14 @@ jobs:
             --ks-pass pass:aster9debug \
             --key-pass pass:aster9debug \
             --ks-key-alias aster9debug \
+            --min-sdk-version 24 \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
             --out android-port/Mindustry-Android-v160.8.apk \
             "$aligned_apk"
           "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 android-port/Mindustry-Android-v160.8.apk
+          python3 android-port/verify_apk_compatibility.py android-port/Mindustry-Android-v160.8.apk
           unzip -tq android-port/Mindustry-Android-v160.8.apk
           python3 android-port/verify-apk-dex.py android-port/Mindustry-Android-v160.8.apk
           unzip -Z1 android-port/Mindustry-Android-v160.8.apk > "$RUNNER_TEMP/mindustry-apk-contents.txt"
@@ -232,13 +242,48 @@ jobs:
             done
             python3 "$GITHUB_WORKSPACE/android-port/pc-game/verify-fps-atlas.py" "$RUNNER_TEMP/$(echo "$atlas" | tr '/' '-')"
           done
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose android-port/Mindustry-Android-v160.8.apk
+          signature_report="$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs android-port/Mindustry-Android-v160.8.apk 2>&1)"
+          printf '%s\n' "$signature_report"
+          for scheme in 'Verified using v1 scheme (JAR signing): true' 'Verified using v2 scheme (APK Signature Scheme v2): true' 'Verified using v3 scheme (APK Signature Scheme v3): true'; do
+            if ! printf '%s\n' "$signature_report" | grep -Fq "$scheme"; then
+              echo "::error::APK is missing the required signature compatibility scheme: $scheme"
+              exit 1
+            fi
+          done
           badging="$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging android-port/Mindustry-Android-v160.8.apk)"
           printf '%s\n' "$badging" | grep -F "name='com.gulptech.aster9frontier.preview'"
           printf '%s\n' "$badging" | grep -F "application-label:'Aster-9: Frontier Preview'"
           printf '%s\n' "$badging" | grep -F "sdkVersion:'24'"
+          printf '%s\n' "$badging" | grep -F "targetSdkVersion:'36'"
           (cd android-port && sha256sum Mindustry-Android-v160.8.apk > Mindustry-Android-v160.8.apk.sha256)
           ls -lh android-port/Mindustry-Android-v160.8.apk android-port/Mindustry-Android-v160.8.apk.sha256
+
+      - name: Smoke-test APK installation on Android 17 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 37
+          arch: x86_64
+          target: google_apis
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+          script: |
+            set -euo pipefail
+            apk="android-port/Mindustry-Android-v160.8.apk"
+            app_id="com.gulptech.aster9frontier.preview"
+            adb wait-for-device
+            if ! install_output="$(adb install -r "$apk" 2>&1)"; then
+              printf '%s\n' "$install_output" >&2
+              adb logcat -d -s PackageManager PackageInstaller 2>&1 | tail -100 >&2 || true
+              exit 1
+            fi
+            printf '%s\n' "$install_output"
+            package_path="$(adb shell pm path "$app_id" 2>&1 | tr -d '\r')"
+            if [[ "$package_path" != *"package:"* ]]; then
+              printf '%s\n' "$package_path" >&2
+              exit 1
+            fi
+            echo "Android 17 installed $app_id at $package_path"
 
       - name: Upload the installable APK artifact
         uses: actions/upload-artifact@v4
@@ -261,7 +306,7 @@ jobs:
           cp "$apk" "$release_apk"
           (cd android-port && sha256sum "$(basename "$release_apk")" > "$(basename "$release_checksum")")
           title="Aster-9: Frontier Preview Android v160.8 (${GITHUB_SHA:0:12})"
-          notes="Installable Aster-9 Android preview debug APK built from ${GITHUB_REF_NAME} at commit ${GITHUB_SHA}. It uses side-by-side package ID com.gulptech.aster9frontier.preview and 16 KiB-aligned native-library entries for newer Android devices. The APK and SHA-256 checksum are attached below."
+          notes="Installable Aster-9 Android preview debug APK built from ${GITHUB_REF_NAME} at commit ${GITHUB_SHA}. It uses side-by-side package ID com.gulptech.aster9frontier.preview, includes ARM and x86 libraries, and passed a 16 KiB native-library alignment check plus an Android 17 API 37 emulator install smoke test. The APK and SHA-256 checksum are attached below."
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" "$release_apk" "$release_checksum" --clobber
           else
