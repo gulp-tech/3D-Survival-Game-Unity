@@ -8,7 +8,7 @@ import arc.input.*;
 import arc.math.*;
 import arc.math.geom.*;
 import arc.scene.*;
-import arc.scene.ui.layout.Scl;
+import arc.struct.*;
 import arc.util.*;
 import mindustry.*;
 import mindustry.content.*;
@@ -24,10 +24,11 @@ import static mindustry.Vars.*;
 /** Aster-9's first-person gameplay renderer and controls. */
 public class FpsMode{
     private static final int skinTotal = 5;
-    private static final float viewTiles = 25f;
-    private static final float lookSensitivity = 0.18f;
+    private static final float viewTiles = 30f;
+    private static final float lookSensitivity = 0.13f;
     private static final Color backgroundColor = Color.valueOf("08111d");
     private static final Color fogColor = Color.valueOf("384454");
+    private static final Color unknownFloorColor = Color.valueOf("27313f");
     private static final String[] playerActions = {"walk", "run", "jump", "shoot", "hit"};
     private static final int[] playerActionFrameCounts = {9, 9, 10, 4, 10};
     private static final String[] handsActions = {"walk", "run", "jump", "shoot", "reload"};
@@ -49,21 +50,24 @@ public class FpsMode{
     private static final TextureRegion[] muzzleFlashFrames = new TextureRegion[muzzleFlashFrameCount];
     private static TextureRegion handsRegion;
     private static boolean regionsLoaded;
-    private static PlaneBatch3D floorBatch, actorBatch;
     private static final Camera3D fpCamera = new Camera3D();
-    private static final Vec3 planeOrigin = new Vec3();
     private static final Vec3 worldUp = new Vec3(0f, 0f, 1f);
-    private static final Vec3 floorRight = new Vec3(1f, 0f, 0f);
-    private static final Vec3 floorUp = new Vec3(0f, 1f, 0f);
     private static final Vec3 cameraRight = new Vec3();
     private static final Vec3 cameraUp = new Vec3();
     private static final Vec3 projected = new Vec3();
+    private static final Vec3 cornerA = new Vec3();
+    private static final Vec3 cornerB = new Vec3();
+    private static final Vec3 cornerC = new Vec3();
+    private static final Vec3 cornerD = new Vec3();
+    private static final Seq<WorldSprite> drawQueue = new Seq<>();
+    private static final Seq<WorldSprite> spritePool = new Seq<>();
+    private static int spriteCount;
     private static final Vec2 move = new Vec2();
     private static final Vec2 aim = new Vec2();
     private static final FpsInput fpsInput = new FpsInput();
 
     private static Unit trackedUnit;
-    private static float yaw, pitch = -7f;
+    private static float yaw, pitch = -27f;
     private static float touchMoveX, touchMoveY;
     private static boolean sprinting;
     private static int movePointer = -1, lookPointer = -1, firePointer = -1, minePointer = -1, runPointer = -1;
@@ -150,8 +154,10 @@ public class FpsMode{
 
         if(unit != trackedUnit){
             trackedUnit = unit;
-            yaw = unit.rotation;
-            pitch = -7f;
+            float mapCenterX = world.width() * tilesize / 2f;
+            float mapCenterY = world.height() * tilesize / 2f;
+            yaw = Angles.angle(unit.x, unit.y, mapCenterX, mapCenterY);
+            pitch = -27f;
         }
 
         boolean typing = Core.scene != null && Core.scene.hasKeyboard();
@@ -160,11 +166,11 @@ public class FpsMode{
             pitch = Mathf.clamp(pitch - Core.input.deltaY() * lookSensitivity, -62f, 26f);
         }
 
-        float moveX = typing ? 0f : mobile && movePointer >= 0 ? touchMoveX : Core.input.axis(Binding.moveX);
-        float moveY = typing ? 0f : mobile && movePointer >= 0 ? touchMoveY : Core.input.axis(Binding.moveY);
+        float moveX = typing ? 0f : mobile ? (movePointer >= 0 ? touchMoveX : 0f) : Core.input.axis(Binding.moveX);
+        float moveY = typing ? 0f : mobile ? (movePointer >= 0 ? touchMoveY : 0f) : Core.input.axis(Binding.moveY);
         sprinting = !typing && (mobile ? runPointer >= 0 : Core.input.keyDown(Binding.boost));
-        float forwardX = Mathf.cosDeg(yaw), forwardY = Mathf.sinDeg(yaw);
-        float rightX = Mathf.sinDeg(yaw), rightY = -Mathf.cosDeg(yaw);
+        float forwardX = Mathf.sinDeg(yaw), forwardY = Mathf.cosDeg(yaw);
+        float rightX = Mathf.cosDeg(yaw), rightY = -Mathf.sinDeg(yaw);
 
         move.set(forwardX * moveY + rightX * moveX, forwardY * moveY + rightY * moveX);
         if(move.len2() > 1f) move.nor();
@@ -175,10 +181,10 @@ public class FpsMode{
         updateCamera(unit);
         updateAim(unit);
 
-        player.boosting = !typing && (sprinting || Core.input.keyDown(Binding.boost));
+        player.boosting = !typing && (sprinting || (!mobile && Core.input.keyDown(Binding.boost)));
         boolean boosted = unit instanceof Mechc && unit.isFlying();
-        player.shooting = !typing && !boosted && (desktopShoot || Core.input.keyDown(KeyCode.mouseLeft) || firePointer >= 0);
-        boolean mineHeld = !typing && (desktopMine || Core.input.keyDown(KeyCode.mouseRight) || minePointer >= 0);
+        player.shooting = !typing && !boosted && (desktopShoot || (!mobile && Core.input.keyDown(KeyCode.mouseLeft)) || (mobile && firePointer >= 0));
+        boolean mineHeld = !typing && (desktopMine || (!mobile && Core.input.keyDown(KeyCode.mouseRight)) || (mobile && minePointer >= 0));
         updateMining(unit, mineHeld);
         unit.aim(aim.x, aim.y, true);
         unit.controlWeapons(true, player.shooting);
@@ -226,12 +232,12 @@ public class FpsMode{
         float sideSway = Mathf.sin(Time.time + (unit.id() % 11) * 9f, 21f, 0.22f) * gait;
         float cosPitch = Mathf.cosDeg(pitch);
 
-        fpCamera.fov = 70f;
+        fpCamera.fov = 66f;
         fpCamera.near = 1f;
-        fpCamera.far = tilesize * viewTiles * 2.2f;
+        fpCamera.far = tilesize * viewTiles * 3f;
         fpCamera.resize(Core.graphics.getWidth(), Core.graphics.getHeight());
-        fpCamera.direction.set(Mathf.cosDeg(yaw) * cosPitch, Mathf.sinDeg(yaw) * cosPitch, Mathf.sinDeg(pitch)).nor();
-        cameraRight.set(Mathf.sinDeg(yaw), -Mathf.cosDeg(yaw), 0f).nor();
+        fpCamera.direction.set(Mathf.sinDeg(yaw) * cosPitch, Mathf.cosDeg(yaw) * cosPitch, Mathf.sinDeg(pitch)).nor();
+        cameraRight.set(Mathf.cosDeg(yaw), -Mathf.sinDeg(yaw), 0f).nor();
         cameraUp.set(cameraRight).crs(fpCamera.direction).nor();
         fpCamera.up.set(cameraUp);
         fpCamera.position.set(
@@ -248,6 +254,10 @@ public class FpsMode{
         if(Core.graphics == null || Core.graphics.getWidth() <= 0 || Core.graphics.getHeight() <= 0) return true;
 
         Draw.flush();
+        Draw.shader();
+        Draw.blend(Blending.normal);
+        Draw.sort(false);
+        Draw.reset();
         Core.graphics.clear(backgroundColor);
         Gl.clear(Gl.depthBufferBit);
         Gl.disable(Gl.depthTest);
@@ -255,7 +265,6 @@ public class FpsMode{
         Gl.enable(Gl.blend);
         Gl.blendFunc(Gl.srcAlpha, Gl.oneMinusSrcAlpha);
         Gl.disable(Gl.cullFace);
-        Draw.reset();
 
         if(world == null || player == null || !loadRegions()){
             drawFallback(Core.bundle.get("fps.hud.loading"));
@@ -270,26 +279,46 @@ public class FpsMode{
             return true;
         }
 
-        createBatches();
         updateCamera(local);
         updateAim(local);
-        Gl.enable(Gl.depthTest);
+        if(renderer != null){
+            renderer.blocks.checkChanges();
+            renderer.blocks.processBlocks();
+        }
 
-        floorBatch.proj(fpCamera.combined);
-        actorBatch.proj(fpCamera.combined);
-        Draw.batch(floorBatch, FpsMode::drawGround);
-        Draw.batch(actorBatch, FpsMode::drawStructuresAndUnits);
-        Draw.flush();
-
+        // Project world sprites on the CPU and submit them through Mindustry's regular 2D batch.
+        // This avoids depth-buffer/GLES differences that left the custom 3D batch blank on some phones.
         Gl.disable(Gl.depthTest);
+        Gl.disable(Gl.cullFace);
         Gl.depthMask(true);
+        Draw.flush();
         Draw.proj(0f, 0f, Core.graphics.getWidth(), Core.graphics.getHeight());
+        Draw.reset();
+        drawGround();
+        drawStructuresAndUnits();
+        Draw.flush();
         drawPlayerNames();
-        drawHud();
         Draw.flush();
         Draw.proj(Core.camera);
         Draw.reset();
         return true;
+    }
+
+    /** Draws hands and touch controls after Mindustry's own HUD so they stay visible and clickable. */
+    public static void drawOverlay(){
+        if(!active() || state == null || !state.isGame() || state.isPaused() || Core.scene == null || Core.scene.hasDialog()) return;
+        if(Core.graphics == null || Core.graphics.getWidth() <= 0 || Core.graphics.getHeight() <= 0) return;
+        if(!loadRegions()) return;
+
+        Draw.flush();
+        Draw.shader();
+        Draw.blend(Blending.normal);
+        Draw.proj(0f, 0f, Core.graphics.getWidth(), Core.graphics.getHeight());
+        Draw.reset();
+        drawHud();
+        Draw.flush();
+        Draw.proj(Core.scene.getCamera());
+        Draw.reset();
     }
 
     private static void drawFallback(String message){
@@ -360,28 +389,44 @@ public class FpsMode{
         return frames[frame % count];
     }
 
-    private static void createBatches(){
-        if(floorBatch == null){
-            floorBatch = new PlaneBatch3D(18000);
-            floorBatch.setScaling(1f);
-        }
-        if(actorBatch == null){
-            actorBatch = new PlaneBatch3D(12000);
-            actorBatch.setScaling(1f);
-        }
+    private static boolean projectPoint(float x, float y, float z, Vec3 out){
+        float dx = x - fpCamera.position.x;
+        float dy = y - fpCamera.position.y;
+        float dz = z - fpCamera.position.z;
+        float depth = dx * fpCamera.direction.x + dy * fpCamera.direction.y + dz * fpCamera.direction.z;
+        if(depth < fpCamera.near * 0.8f || depth > fpCamera.far) return false;
+
+        out.set(x, y, z);
+        fpCamera.project(out);
+        return Float.isFinite(out.x) && Float.isFinite(out.y) && Float.isFinite(out.z) && out.z >= 0f && out.z <= 1f;
+    }
+
+    private static void drawFloorTile(TextureRegion region, float x, float y, float z, float size, Color tint){
+        if(region == null) return;
+        float half = size / 2f;
+        if(!projectPoint(x - half, y - half, z, cornerA)
+        || !projectPoint(x - half, y + half, z, cornerB)
+        || !projectPoint(x + half, y + half, z, cornerC)
+        || !projectPoint(x + half, y - half, z, cornerD)) return;
+
+        float color = tint.toFloatBits();
+        Draw.quad(region,
+            cornerA.x, cornerA.y, color,
+            cornerB.x, cornerB.y, color,
+            cornerC.x, cornerC.y, color,
+            cornerD.x, cornerD.y, color
+        );
     }
 
     private static void drawGround(){
-        float radius = tilesize * viewTiles;
+        float radius = Math.max(tilesize * viewTiles, Math.max(fpCamera.position.z * 3f, tilesize * 10f));
         float radius2 = radius * radius;
         int centerX = World.toTile(fpCamera.position.x), centerY = World.toTile(fpCamera.position.y);
-        int range = (int)viewTiles + 2;
+        int range = Math.min(64, Math.max(20, (int)Math.ceil(radius / tilesize)));
         int minX = Math.max(0, centerX - range), maxX = Math.min(world.width() - 1, centerX + range);
         int minY = Math.max(0, centerY - range), maxY = Math.min(world.height() - 1, centerY + range);
+        TextureRegion white = Core.atlas.white();
 
-        planeOrigin.set(0f, 0f, 0f);
-        floorBatch.setPlane(planeOrigin, floorUp, floorRight);
-        Draw.color(Color.white);
         for(int x = minX; x <= maxX; x++){
             for(int y = minY; y <= maxY; y++){
                 Tile tile = world.tile(x, y);
@@ -391,27 +436,26 @@ public class FpsMode{
 
                 boolean visible = !state.rules.fog || fogControl.isVisibleTile(player.team(), tile.x, tile.y);
                 boolean discovered = !state.rules.fog || !state.rules.staticFog || fogControl.isDiscovered(player.team(), tile.x, tile.y);
+                Floor floor = tile.floor();
                 if(!discovered){
-                    Draw.color(Color.black);
-                    Fill.rect(tile.worldx(), tile.worldy(), tilesize, tilesize);
+                    // Keep the playable surface readable without exposing unseen floor types or leaving a black void.
+                    drawFloorTile(white, tile.worldx(), tile.worldy(), 0f, tilesize, unknownFloorColor);
                     continue;
                 }
-                Draw.color(visible ? Color.white : fogColor);
-                Floor floor = tile.floor();
+
                 TextureRegion region = floor.region;
                 if(floor.variantRegions != null && floor.variantRegions.length > 0){
                     region = floor.variantRegions[floor.variant(tile.x, tile.y, floor.variantRegions.length)];
                 }
                 if(region != null && Core.atlas.isFound(region)){
-                    Draw.rect(region, tile.worldx(), tile.worldy(), tilesize, tilesize);
+                    drawFloorTile(region, tile.worldx(), tile.worldy(), 0f, tilesize, visible ? Color.white : fogColor);
+                }else if(white != null){
+                    drawFloorTile(white, tile.worldx(), tile.worldy(), 0f, tilesize, visible ? floor.mapColor : fogColor);
                 }
             }
         }
 
-        // A tiny lift keeps ore/overlay sprites from z-fighting with the floor surface.
-        planeOrigin.set(0f, 0f, 0.035f);
-        floorBatch.setPlane(planeOrigin, floorUp, floorRight);
-        Draw.color(Color.white);
+        // Draw ores and floor overlays only when the tile is currently visible.
         for(int x = minX; x <= maxX; x++){
             for(int y = minY; y <= maxY; y++){
                 Tile tile = world.tile(x, y);
@@ -425,14 +469,59 @@ public class FpsMode{
                     region = overlay.variantRegions[overlay.variant(tile.x, tile.y, overlay.variantRegions.length)];
                 }
                 if(region != null && Core.atlas.isFound(region)){
-                    Draw.rect(region, tile.worldx(), tile.worldy(), tilesize, tilesize);
+                    drawFloorTile(region, tile.worldx(), tile.worldy(), 0.045f, tilesize, Color.white);
                 }
             }
         }
-        Draw.color();
+    }
+
+    private static WorldSprite obtainSprite(TextureRegion region, float x, float y, float z, float width, float height, float rotation, float color){
+        if(region == null || !Core.atlas.isFound(region)) return null;
+        float dx = x - fpCamera.position.x;
+        float dy = y - fpCamera.position.y;
+        float dz = z - fpCamera.position.z;
+        float depth = dx * fpCamera.direction.x + dy * fpCamera.direction.y + dz * fpCamera.direction.z;
+        if(depth < fpCamera.near || depth > fpCamera.far) return null;
+
+        WorldSprite sprite;
+        if(spriteCount < spritePool.size){
+            sprite = spritePool.get(spriteCount);
+        }else{
+            sprite = new WorldSprite();
+            spritePool.add(sprite);
+        }
+        spriteCount++;
+        sprite.set(region, x, y, z, width, height, rotation, color, depth);
+        drawQueue.add(sprite);
+        return sprite;
+    }
+
+    private static void drawBillboard(WorldSprite sprite){
+        float cos = Mathf.cosDeg(sprite.rotation), sin = Mathf.sinDeg(sprite.rotation);
+        float rightX = cameraRight.x * cos + worldUp.x * sin;
+        float rightY = cameraRight.y * cos + worldUp.y * sin;
+        float rightZ = cameraRight.z * cos + worldUp.z * sin;
+        float upX = worldUp.x * cos - cameraRight.x * sin;
+        float upY = worldUp.y * cos - cameraRight.y * sin;
+        float upZ = worldUp.z * cos - cameraRight.z * sin;
+        float halfWidth = sprite.width / 2f, halfHeight = sprite.height / 2f;
+
+        if(!projectPoint(sprite.x - rightX * halfWidth - upX * halfHeight, sprite.y - rightY * halfWidth - upY * halfHeight, sprite.z - rightZ * halfWidth - upZ * halfHeight, cornerA)
+        || !projectPoint(sprite.x - rightX * halfWidth + upX * halfHeight, sprite.y - rightY * halfWidth + upY * halfHeight, sprite.z - rightZ * halfWidth + upZ * halfHeight, cornerB)
+        || !projectPoint(sprite.x + rightX * halfWidth + upX * halfHeight, sprite.y + rightY * halfWidth + upY * halfHeight, sprite.z + rightZ * halfWidth + upZ * halfHeight, cornerC)
+        || !projectPoint(sprite.x + rightX * halfWidth - upX * halfHeight, sprite.y + rightY * halfWidth - upY * halfHeight, sprite.z + rightZ * halfWidth - upZ * halfHeight, cornerD)) return;
+
+        Draw.quad(sprite.region,
+            cornerA.x, cornerA.y, sprite.color,
+            cornerB.x, cornerB.y, sprite.color,
+            cornerC.x, cornerC.y, sprite.color,
+            cornerD.x, cornerD.y, sprite.color
+        );
     }
 
     private static void drawStructuresAndUnits(){
+        drawQueue.clear();
+        spriteCount = 0;
         float radius = tilesize * viewTiles;
         float radius2 = radius * radius;
         int centerX = World.toTile(fpCamera.position.x), centerY = World.toTile(fpCamera.position.y);
@@ -444,6 +533,7 @@ public class FpsMode{
             for(int y = minY; y <= maxY; y++){
                 Tile tile = world.tile(x, y);
                 if(tile == null || tile.block() == Blocks.air) continue;
+                if(state.rules.fog && !fogControl.isVisibleTile(player.team(), tile.x, tile.y)) continue;
                 if(tile.build != null && tile.build.inFogTo(player.team())) continue;
                 float dx = tile.worldx() - fpCamera.position.x, dy = tile.worldy() - fpCamera.position.y;
                 if(dx * dx + dy * dy > radius2) continue;
@@ -452,16 +542,11 @@ public class FpsMode{
                 if(tile.build != null && (tile.build.tileX() != tile.x || tile.build.tileY() != tile.y)) continue;
                 TextureRegion region = tile.build == null ? block.region : block.fullIcon;
                 if(region == null || !Core.atlas.isFound(region)) region = block.region;
-                if(region == null || !Core.atlas.isFound(region)) continue;
 
                 float width = Math.max(tilesize * block.size * 1.15f, tilesize);
                 float height = Math.max(tilesize * block.size * 1.8f, tilesize * 1.5f);
-                planeOrigin.set(tile.worldx(), tile.worldy(), 0f);
-                actorBatch.setPlane(planeOrigin, worldUp, cameraRight);
-                if(tile.build != null) Draw.color(tile.build.team.color);
-                else Draw.color(Color.white);
-                Draw.rect(region, 0f, height / 2f, width, height);
-                Draw.color();
+                Color color = tile.build != null ? tile.build.team.color : Color.white;
+                obtainSprite(region, tile.worldx(), tile.worldy(), height / 2f, width, height, 0f, color.toFloatBits());
             }
         }
 
@@ -482,13 +567,8 @@ public class FpsMode{
             float sway = Mathf.sin(phase, 17f, 2.6f) * gait;
             float height = remotePlayer ? 36f : Math.max(tilesize * 1.8f, unit.hitSize * 1.8f);
             float width = remotePlayer ? 24f : Math.max(tilesize * 1.2f, height * region.width / Math.max(1f, region.height));
-
-            planeOrigin.set(unit.x, unit.y, 0f);
-            actorBatch.setPlane(planeOrigin, worldUp, cameraRight);
-            if(remotePlayer) Draw.color(skinColors[skinFor(other)]);
-            else Draw.color(unit.team.color);
-            Draw.rect(region, 0f, height / 2f + bob, width, height, sway);
-            Draw.color();
+            Color color = remotePlayer ? skinColors[skinFor(other)] : unit.team.color;
+            obtainSprite(region, unit.x, unit.y, height / 2f + bob, width, height, sway, color.toFloatBits());
         });
 
         Groups.player.each(other -> {
@@ -501,12 +581,13 @@ public class FpsMode{
             TextureRegion[] hitFrames = playerFrames[playerHit];
             TextureRegion region = hitFrames == null || hitFrames.length == 0 ? astronautRegions[skinFor(other)] : hitFrames[hitFrames.length - 1];
             float height = 36f;
-            planeOrigin.set(other.x, other.y, 0f);
-            actorBatch.setPlane(planeOrigin, worldUp, cameraRight);
-            Draw.color(skinColors[skinFor(other)]);
-            Draw.rect(region, 0f, height / 2f, 24f, height);
-            Draw.color();
+            obtainSprite(region, other.x, other.y, height / 2f, 24f, height, 0f, skinColors[skinFor(other)].toFloatBits());
         });
+
+        drawQueue.sort((first, second) -> Float.compare(second.depth, first.depth));
+        for(WorldSprite sprite : drawQueue){
+            drawBillboard(sprite);
+        }
     }
 
     private static TextureRegion playerFrame(Unit unit, Player other, float gait){
@@ -564,62 +645,112 @@ public class FpsMode{
         });
     }
 
+    private static float joystickX(float width){
+        return width * 0.21f;
+    }
+
+    private static float joystickY(float height){
+        return height * 0.20f;
+    }
+
+    private static float joystickRadius(float width, float height){
+        return Math.min(width, height) * 0.095f;
+    }
+
+    private static float actionButtonY(float height){
+        return height * 0.20f;
+    }
+
+    private static float actionButtonRadius(float width, float height){
+        return Math.min(width, height) * 0.073f;
+    }
+
+    private static float runButtonX(float width){
+        return width * 0.59f;
+    }
+
+    private static float mineButtonX(float width){
+        return width * 0.75f;
+    }
+
+    private static float fireButtonX(float width){
+        return width * 0.91f;
+    }
+
+    private static boolean insideCircle(float screenX, float screenY, float centerX, float centerY, float radius){
+        float dx = screenX - centerX, dy = screenY - centerY;
+        return dx * dx + dy * dy <= radius * radius;
+    }
+
     private static void drawHud(){
         float width = Core.graphics.getWidth(), height = Core.graphics.getHeight();
         float centerX = width / 2f, centerY = height / 2f;
-        float scale = Math.max(1f, Scl.scl(1f));
-        float gait = player == null || player.unit() == null ? 0f : Mathf.clamp(player.unit().vel.len() / Math.max(0.01f, player.unit().speed()));
-        float bob = Mathf.sin(Time.time, 12f, 5f) * gait;
+        float uiScale = Mathf.clamp(Math.min(width, height) / 720f, 0.9f, 1.6f);
+        Unit local = player == null ? null : player.unit();
+        float gait = local == null ? 0f : Mathf.clamp(local.vel.len() / Math.max(0.01f, local.speed()));
+        float bob = Mathf.sin(Time.time, 12f, 4f) * gait;
 
+        // Fit the complete wide arm texture inside the safe bottom edge on both portrait and landscape phones.
+        if(local != null && local.isValid() && handsRegion != null){
+            float handsWidth = Math.min(width * 0.74f, height * 0.96f);
+            float handsHeight = handsWidth * handsRegion.height / Math.max(1f, handsRegion.width);
+            float handsY = handsHeight / 2f + height * 0.022f + bob * 0.25f;
+            TextureRegion currentHands = handsFrame(local, gait);
+            Draw.color(skinColors[selectedSkin()]);
+            Draw.rect(currentHands == null ? handsRegion : currentHands, centerX + bob * 0.35f, handsY, handsWidth, handsHeight);
+            if(player != null && player.shooting){
+                drawMuzzleFlash(centerX + handsWidth * 0.035f, handsY + handsHeight * 0.78f, handsWidth);
+            }
+            Draw.color();
+        }
+
+        // Keep the reticle above the hand sprite and the world scene.
         Draw.color(Pal.accent);
-        Lines.stroke(1.7f * scale);
-        Lines.line(centerX - 11f * scale, centerY, centerX - 4f * scale, centerY);
-        Lines.line(centerX + 4f * scale, centerY, centerX + 11f * scale, centerY);
-        Lines.line(centerX, centerY - 11f * scale, centerX, centerY - 4f * scale);
-        Lines.line(centerX, centerY + 4f * scale, centerX, centerY + 11f * scale);
-        Fill.circle(centerX, centerY, 1.3f * scale);
+        Lines.stroke(1.8f * uiScale);
+        float cross = 10f * uiScale;
+        Lines.line(centerX - cross, centerY, centerX - 3f * uiScale, centerY);
+        Lines.line(centerX + 3f * uiScale, centerY, centerX + cross, centerY);
+        Lines.line(centerX, centerY - cross, centerX, centerY - 3f * uiScale);
+        Lines.line(centerX, centerY + 3f * uiScale, centerX, centerY + cross);
+        Fill.circle(centerX, centerY, 1.4f * uiScale);
 
         if(mobile){
-            float joystickX = movePointer >= 0 ? moveStartX : width * 0.18f;
-            float joystickY = movePointer >= 0 ? height - moveStartY : height * 0.22f;
-            float radius = Math.min(width, height) * 0.075f;
-            Draw.color(0.10f, 0.20f, 0.31f, 0.35f);
-            Fill.circle(joystickX, joystickY, radius);
-            Lines.stroke(2f * scale);
-            Draw.color(Pal.accent.r, Pal.accent.g, Pal.accent.b, 0.8f);
-            Lines.circle(joystickX, joystickY, radius);
-            Fill.circle(joystickX + touchMoveX * radius * 0.55f, joystickY + touchMoveY * radius * 0.55f, radius * 0.32f);
+            float stickX = movePointer >= 0 ? moveStartX : joystickX(width);
+            float stickY = movePointer >= 0 ? height - moveStartY : joystickY(height);
+            float stickRadius = joystickRadius(width, height);
+            Draw.color(0.025f, 0.045f, 0.075f, 0.94f);
+            Fill.circle(stickX, stickY, stickRadius);
+            Draw.color(0.40f, 0.62f, 0.79f, 0.95f);
+            Lines.stroke(3f * uiScale);
+            Lines.circle(stickX, stickY, stickRadius);
+            Draw.color(0.78f, 0.88f, 0.96f, 0.96f);
+            Fill.circle(stickX + touchMoveX * stickRadius * 0.58f, stickY + touchMoveY * stickRadius * 0.58f, stickRadius * 0.30f);
 
-            float buttonRadius = Math.min(width, height) * 0.055f;
-            Draw.color(0.09f, 0.19f, 0.29f, 0.48f);
-            Fill.circle(width * 0.53f, height * 0.19f, buttonRadius * 0.92f);
-            Fill.circle(width * 0.70f, height * 0.19f, buttonRadius);
-            Fill.circle(width * 0.86f, height * 0.19f, buttonRadius * 1.1f);
-            Draw.color(Pal.accent);
-            Lines.circle(width * 0.53f, height * 0.19f, buttonRadius * 0.92f);
-            Lines.circle(width * 0.70f, height * 0.19f, buttonRadius);
-            Lines.circle(width * 0.86f, height * 0.19f, buttonRadius * 1.1f);
-            Fonts.outline.setColor(Color.white);
-            Fonts.outline.draw(Core.bundle.get("fps.hud.run"), width * 0.53f, height * 0.19f, Align.center);
-            Fonts.outline.draw(Core.bundle.get("fps.hud.mine"), width * 0.70f, height * 0.19f, Align.center);
-            Fonts.outline.draw(Core.bundle.get("fps.hud.fire"), width * 0.86f, height * 0.19f, Align.center);
-            Fonts.outline.setColor(Color.white);
+            float radius = actionButtonRadius(width, height);
+            float buttonY = actionButtonY(height);
+            drawActionButton(runButtonX(width), buttonY, radius, Core.bundle.get("fps.hud.run"), runPointer >= 0);
+            drawActionButton(mineButtonX(width), buttonY, radius, Core.bundle.get("fps.hud.mine"), minePointer >= 0);
+            drawActionButton(fireButtonX(width), buttonY, radius * 1.08f, Core.bundle.get("fps.hud.fire"), firePointer >= 0);
         }else{
             Fonts.outline.setColor(Pal.accent);
-            Fonts.outline.draw(Core.bundle.get("fps.hud.desktop"), width / 2f, height - 18f * scale, Align.center);
+            Fonts.outline.draw(Core.bundle.get("fps.hud.desktop"), width / 2f, height - 18f * uiScale, Align.center);
             Fonts.outline.setColor(Color.white);
         }
 
-        float handsWidth = Math.min(width * 0.86f, height * 1.18f);
-        float handsHeight = handsWidth * handsRegion.height / Math.max(1f, handsRegion.width);
-        Unit local = player == null ? null : player.unit();
-        TextureRegion currentHands = handsFrame(local, gait);
-        int skin = selectedSkin();
-        Draw.color(skinColors[skin]);
-        Draw.rect(currentHands == null ? handsRegion : currentHands, centerX + bob * 0.8f, height * 0.11f + bob, handsWidth, handsHeight);
-        if(player != null && player.shooting) drawMuzzleFlash(centerX, height * 0.11f + handsHeight * 0.92f + bob, handsWidth);
         Draw.color();
         Lines.stroke(1f);
+    }
+
+    private static void drawActionButton(float x, float y, float radius, String label, boolean pressed){
+        if(pressed) Draw.color(0.10f, 0.42f, 0.52f, 0.97f);
+        else Draw.color(0.025f, 0.045f, 0.075f, 0.94f);
+        Fill.circle(x, y, radius);
+        Draw.color(Pal.accent.r, Pal.accent.g, Pal.accent.b, 0.98f);
+        Lines.stroke(Math.max(2f, radius * 0.045f));
+        Lines.circle(x, y, radius);
+        Fonts.outline.setColor(Color.white);
+        Fonts.outline.draw(label, x, y, Align.center);
+        Fonts.outline.setColor(Color.white);
     }
 
     private static TextureRegion handsFrame(Unit unit, float gait){
@@ -668,16 +799,28 @@ public class FpsMode{
     }
 
     public static void dispose(){
-        if(floorBatch != null){
-            floorBatch.dispose();
-            floorBatch = null;
-        }
-        if(actorBatch != null){
-            actorBatch.dispose();
-            actorBatch = null;
-        }
+        drawQueue.clear();
+        spritePool.clear();
+        spriteCount = 0;
         regionsLoaded = false;
         trackedUnit = null;
+    }
+
+    private static final class WorldSprite{
+        TextureRegion region;
+        float x, y, z, width, height, rotation, color, depth;
+
+        void set(TextureRegion region, float x, float y, float z, float width, float height, float rotation, float color, float depth){
+            this.region = region;
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.width = width;
+            this.height = height;
+            this.rotation = rotation;
+            this.color = color;
+            this.depth = depth;
+        }
     }
 
     private static final class FpsInput implements InputProcessor{
@@ -688,9 +831,10 @@ public class FpsMode{
 
         @Override
         public boolean touchDown(int screenX, int screenY, int pointer, KeyCode button){
-            if(!active() || state == null || !state.isGame() || state.isPaused() || isUi(screenX, screenY)) return false;
+            if(!active() || state == null || !state.isGame() || state.isPaused()) return false;
 
             if(!mobile){
+                if(isUi(screenX, screenY)) return false;
                 if(button == KeyCode.mouseLeft){
                     desktopShoot = true;
                     return true;
@@ -703,26 +847,33 @@ public class FpsMode{
             }
 
             float screenWidth = Core.graphics.getWidth(), screenHeight = Core.graphics.getHeight();
-            if(movePointer < 0 && screenX < screenWidth * 0.45f){
+            float bottomY = screenHeight - screenY;
+            float buttonRadius = actionButtonRadius(screenWidth, screenHeight) * 1.45f;
+            if(firePointer < 0 && insideCircle(screenX, bottomY, fireButtonX(screenWidth), actionButtonY(screenHeight), buttonRadius * 1.08f)){
+                firePointer = pointer;
+                return true;
+            }
+            if(minePointer < 0 && insideCircle(screenX, bottomY, mineButtonX(screenWidth), actionButtonY(screenHeight), buttonRadius)){
+                minePointer = pointer;
+                return true;
+            }
+            if(runPointer < 0 && insideCircle(screenX, bottomY, runButtonX(screenWidth), actionButtonY(screenHeight), buttonRadius)){
+                runPointer = pointer;
+                return true;
+            }
+
+            float stickRadius = joystickRadius(screenWidth, screenHeight) * 1.5f;
+            if(movePointer < 0 && insideCircle(screenX, bottomY, joystickX(screenWidth), joystickY(screenHeight), stickRadius)){
                 movePointer = pointer;
                 moveStartX = screenX;
                 moveStartY = screenY;
                 touchMoveX = touchMoveY = 0f;
                 return true;
             }
-            if(firePointer < 0 && screenX > screenWidth * 0.81f && screenY > screenHeight * 0.67f){
-                firePointer = pointer;
-                return true;
-            }
-            if(runPointer < 0 && screenX > screenWidth * 0.45f && screenX < screenWidth * 0.61f && screenY > screenHeight * 0.67f){
-                runPointer = pointer;
-                return true;
-            }
-            if(minePointer < 0 && screenX > screenWidth * 0.62f && screenX < screenWidth * 0.79f && screenY > screenHeight * 0.67f){
-                minePointer = pointer;
-                return true;
-            }
-            if(lookPointer < 0){
+
+            // Let menus and HUD widgets receive input, but use every unobstructed right-side drag to look around.
+            if(isUi(screenX, screenY)) return false;
+            if(lookPointer < 0 && screenX > screenWidth * 0.43f){
                 lookPointer = pointer;
                 lookLastX = screenX;
                 lookLastY = screenY;
@@ -735,14 +886,21 @@ public class FpsMode{
         public boolean touchDragged(int screenX, int screenY, int pointer){
             if(!active() || !mobile) return false;
             if(pointer == movePointer){
-                float radius = Math.max(1f, Math.min(Core.graphics.getWidth(), Core.graphics.getHeight()) * 0.11f);
-                touchMoveX = Mathf.clamp((screenX - moveStartX) / radius, -1f, 1f);
-                touchMoveY = Mathf.clamp((moveStartY - screenY) / radius, -1f, 1f);
+                float radius = Math.max(1f, joystickRadius(Core.graphics.getWidth(), Core.graphics.getHeight()));
+                float x = (screenX - moveStartX) / radius;
+                float y = (moveStartY - screenY) / radius;
+                float length = Mathf.sqrt(x * x + y * y);
+                if(length > 1f){
+                    x /= length;
+                    y /= length;
+                }
+                touchMoveX = x;
+                touchMoveY = y;
                 return true;
             }
             if(pointer == lookPointer){
                 yaw += (screenX - lookLastX) * lookSensitivity;
-                pitch = Mathf.clamp(pitch + (screenY - lookLastY) * lookSensitivity, -62f, 26f);
+                pitch = Mathf.clamp(pitch - (screenY - lookLastY) * lookSensitivity, -62f, 26f);
                 lookLastX = screenX;
                 lookLastY = screenY;
                 return true;
@@ -791,7 +949,9 @@ public class FpsMode{
         }
 
         private boolean isUi(int x, int y){
-            return Core.scene != null && Core.scene.hasMouse(x, y);
+            if(Core.scene == null) return false;
+            Vec2 stage = Core.scene.screenToStageCoordinates(Tmp.v1.set(x, y));
+            return Core.scene.hasMouse(stage.x, stage.y);
         }
     }
 }

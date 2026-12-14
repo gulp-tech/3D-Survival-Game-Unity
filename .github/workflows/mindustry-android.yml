@@ -207,6 +207,22 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Publish the APK as a direct-download GitHub Release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="android-v160.8-${GITHUB_SHA:0:12}"
+          apk="android-port/Mindustry-Android-v160.8.apk"
+          checksum="android-port/Mindustry-Android-v160.8.apk.sha256"
+          title="Aster-9: Frontier Android v160.8 (${GITHUB_SHA:0:12})"
+          notes="Installable Android debug APK built from ${GITHUB_REF_NAME} at commit ${GITHUB_SHA}. The APK and SHA-256 checksum are attached below."
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$apk" "$checksum" --clobber
+          else
+            gh release create "$tag" "$apk" "$checksum" --title "$title" --notes "$notes" --latest
+          fi
+          echo "Direct APK download: https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}/Mindustry-Android-v160.8.apk"
+
       - name: Keep the APK on the current branch when it fits GitHub's file limit
         run: |
           apk="android-port/Mindustry-Android-v160.8.apk"

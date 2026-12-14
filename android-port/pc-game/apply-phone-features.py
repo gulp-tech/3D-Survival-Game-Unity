@@ -95,7 +95,7 @@ RUSSIAN_STRINGS = {
     "fps.skin.4": "Нова",
     "fps.skin.locked": "Отключитесь от сетевой игры, чтобы сменить скин.",
     "fps.hud.run": "БЕГ",
-    "fps.hud.mine": "ДОБЫЧА",
+    "fps.hud.mine": "КОПАТЬ",
     "fps.hud.fire": "ОГОНЬ",
     "fps.hud.loading": "Загрузка вида от первого лица...",
     "fps.hud.respawn": "Возрождение...",
@@ -229,6 +229,18 @@ def apply_fps(source: Path) -> None:
         '        Events.fire(new DisposeEvent());\n',
     )
 
+    ui = source / "core/src/mindustry/core/UI.java"
+    replace_once(
+        ui,
+        '        Core.scene.act();\n'
+        '        Core.scene.draw();\n',
+        '        Core.scene.act();\n'
+        '        Core.scene.draw();\n'
+        '        if(FpsMode.active() && state.isGame()){\n'
+        '            FpsMode.drawOverlay();\n'
+        '        }\n',
+    )
+
     input_handler = source / "core/src/mindustry/input/InputHandler.java"
     replace_once(
         input_handler,
@@ -265,6 +277,20 @@ def apply_fps(source: Path) -> None:
         '    protected void updateMovement(Unit unit){\n'
         '        if(FpsMode.updateMovement(unit)) return;\n'
         '        Rect rect = Tmp.r3;\n',
+    )
+    replace_once(
+        mobile,
+        '            }).width(155f).height(48f).margin(12f).checked(b -> queueCommandMode).visible(() -> commandMode).row();\n'
+        '\n'
+        '            t.button("@command", Icon.units, Styles.clearTogglet, () -> {\n',
+        '            }).width(155f).height(48f).margin(12f).checked(b -> queueCommandMode).visible(() -> !FpsMode.active() && commandMode).row();\n'
+        '\n'
+        '            t.button("@command", Icon.units, Styles.clearTogglet, () -> {\n',
+    )
+    replace_once(
+        mobile,
+        '            }).width(155f).height(48f).margin(12f).checked(b -> commandMode).visible(() -> !control.input.logicHideHud).row();\n',
+        '            }).width(155f).height(48f).margin(12f).checked(b -> commandMode).visible(() -> !FpsMode.active() && !control.input.logicHideHud).row();\n',
     )
 
     control = source / "core/src/mindustry/core/Control.java"
