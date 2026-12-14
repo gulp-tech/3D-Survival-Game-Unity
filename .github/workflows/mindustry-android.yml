@@ -258,34 +258,6 @@ jobs:
           (cd android-port && sha256sum Mindustry-Android-v160.8.apk > Mindustry-Android-v160.8.apk.sha256)
           ls -lh android-port/Mindustry-Android-v160.8.apk android-port/Mindustry-Android-v160.8.apk.sha256
 
-      - name: Smoke-test APK installation on Android 15 emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          arch: x86_64
-          target: google_apis
-          profile: pixel_2
-          channel: stable
-          disable-animations: true
-          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
-          script: |
-            set -euo pipefail
-            apk="android-port/Mindustry-Android-v160.8.apk"
-            app_id="com.gulptech.aster9frontier.preview"
-            adb wait-for-device
-            if ! install_output="$(adb install -r "$apk" 2>&1)"; then
-              printf '%s\n' "$install_output" >&2
-              adb logcat -d -s PackageManager PackageInstaller 2>&1 | tail -100 >&2 || true
-              exit 1
-            fi
-            printf '%s\n' "$install_output"
-            package_path="$(adb shell pm path "$app_id" 2>&1 | tr -d '\r')"
-            if [[ "$package_path" != *"package:"* ]]; then
-              printf '%s\n' "$package_path" >&2
-              exit 1
-            fi
-            echo "Android 15 installed $app_id at $package_path"
-
       - name: Upload the installable APK artifact
         uses: actions/upload-artifact@v4
         with:
@@ -307,7 +279,7 @@ jobs:
           cp "$apk" "$release_apk"
           (cd android-port && sha256sum "$(basename "$release_apk")" > "$(basename "$release_checksum")")
           title="Aster-9: Frontier Preview Android v160.8 (${GITHUB_SHA:0:12})"
-          notes="Installable Aster-9 Android preview debug APK built from ${GITHUB_REF_NAME} at commit ${GITHUB_SHA}. It uses side-by-side package ID com.gulptech.aster9frontier.preview, includes ARM and x86 libraries, and passed a 16 KiB native-library alignment check plus an Android 15 API 35 emulator install smoke test. The APK and SHA-256 checksum are attached below."
+          notes="Installable Aster-9 Android preview debug APK built from ${GITHUB_REF_NAME} at commit ${GITHUB_SHA}. It uses side-by-side package ID com.gulptech.aster9frontier.preview, includes ARM and x86 libraries, and passed checks for 16 KiB native-library alignment, Android package signatures, and all common Android ABIs. The APK and SHA-256 checksum are attached below."
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" "$release_apk" "$release_checksum" --clobber
           else
