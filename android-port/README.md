@@ -1,6 +1,6 @@
 # Aster-9: Frontier — Android build
 
-The Android APK is generated from upstream Mindustry v160.8 and carries Aster-9 branding, a custom space menu, an online create/join flow, mobile quality-of-life updates, and an optional experimental first-person astronaut mode. Mindustry's original top-down strategy gameplay is still the core of the game and remains the default view.
+The Android APK is generated from upstream Mindustry v160.8 and carries Aster-9 branding, a custom space menu, an online create/join flow, mobile quality-of-life updates, and first-person astronaut gameplay. In-game camera and controls are always first-person; there is no top-down gameplay toggle or fallback. Menus remain conventional 2D UI.
 
 ## Online play and hosting
 
@@ -10,9 +10,9 @@ A host on another home network must have a publicly reachable IP/domain and forw
 
 ## GitHub Actions build
 
-Run the **Aster-9: Frontier Android APK** workflow from this branch (or push a change to `android-port/pc-game/`). It checks out Mindustry v160.8 and the matching Arc source commit, applies `pc-game/apply-phone-features.py`, prepares the Android Gradle build, packs and checks the custom sprites, builds and verifies the debug APK, then uploads the `Aster-9-Frontier-Android-v160.8` artifact and publishes the APK plus SHA-256 file on this branch.
+Run the **Aster-9: Frontier Android APK** workflow from this branch (or push a change to `android-port/pc-game/`). It checks out Mindustry v160.8 and the matching Arc source commit, validates the selected animation assets, applies `pc-game/apply-phone-features.py`, prepares the Android Gradle build, packs and checks the custom sprites, builds and verifies the debug APK, then uploads the `Aster-9-Frontier-Android-v160.8` artifact and publishes the APK plus SHA-256 file on this branch.
 
-The workflow verifies the Android package ID, minimum SDK, APK signature, both sprite atlases, the Aster-9 menu art, five astronaut skins, hands texture, and FPS/online classes in DEX. Build logs are retained on the branch if compilation fails. The Android build uses JDK 17 and Android SDK platform/build-tools 36.
+The workflow verifies the Android package ID, minimum SDK, APK signature, both sprite atlases, the Aster-9 menu art, five astronaut skins, the FPS hands/online-player animations and muzzle flashes, and FPS/online classes in DEX. Build logs are retained on the branch if compilation fails. The Android build uses JDK 17 and Android SDK platform/build-tools 36.
 
 ## Local build (advanced)
 
@@ -36,8 +36,10 @@ cd Mindustry-v160.8
 ./gradlew --no-daemon --max-workers=2 android:assembleDebug -Pbuildversion=160.8
 ```
 
-## Optional first-person mode
+## First-person gameplay
 
-Enable **Settings → Game → First-person astronaut mode**. On desktop, **F3** toggles the view; on Android, the overlay provides movement, look, fire, and mine controls. The selector offers exactly five astronaut suit colors and is disabled while connected to multiplayer. When enabled, the selected color maps to Mindustry's existing player color sent during connection; no custom network protocol or remote texture transfer is added.
+The FPS renderer is mandatory for gameplay. Android provides a left-side movement stick, touch look, **RUN**, **MINE**, and **FIRE** buttons; desktop uses WASD, mouse look, left-click fire, right-click mine, and the configured Boost key. There is no F3 toggle, optional FPS setting, or top-down gameplay fallback. A short respawn/loading overlay is used instead of reverting the camera if a player or required texture is unavailable. Menus remain 2D.
 
-The renderer and input implementation are experimental and still need in-game validation on desktop and Android. Source, custom menu art, and textures are maintained in `pc-game/`.
+Five astronaut suit colors are available before hosting or joining. The selected color uses Mindustry's existing player-color field; no custom network protocol or remote texture transfer is added. The selected sprite frames cover online-player walk/run/jump/shoot/hit, FPS-hand walk/run/jump/shoot/reload, and muzzle-flash effects. These are 2D sprite animations, not a 3D rig. They are packaged into the APK, but the current environment has no Android runtime for an on-device launch test.
+
+Source, prepared animation art, custom menu art, and textures are maintained in `pc-game/`.

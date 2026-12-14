@@ -119,6 +119,9 @@ jobs:
           android_build.write_text(android_contents)
           PY
 
+      - name: Validate selected animation and effect assets
+        run: python3 android-port/pc-game/prepare-art.py --validate-only
+
       - name: Apply mobile and first-person source patches
         run: python3 android-port/pc-game/apply-phone-features.py "$RUNNER_TEMP/Mindustry"
 
@@ -143,6 +146,7 @@ jobs:
               exit 1
             fi
           done
+          python3 "$GITHUB_WORKSPACE/android-port/pc-game/verify-fps-atlas.py" "$atlas"
           ./gradlew --no-daemon --max-workers=2 --stacktrace android:assembleDebug -Pbuildversion=160.8 2>&1 | tee -a "$RUNNER_TEMP/mindustry-build.log"
 
       - name: Preserve Gradle diagnostics if the build fails
@@ -183,6 +187,7 @@ jobs:
                 exit 1
               fi
             done
+            python3 "$GITHUB_WORKSPACE/android-port/pc-game/verify-fps-atlas.py" "$RUNNER_TEMP/$(echo "$atlas" | tr '/' '-')"
           done
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose android-port/Mindustry-Android-v160.8.apk
           badging="$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging android-port/Mindustry-Android-v160.8.apk)"

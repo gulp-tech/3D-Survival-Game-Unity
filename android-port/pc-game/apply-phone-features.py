@@ -8,6 +8,11 @@ import sys
 from pathlib import Path
 
 
+PLAYER_ANIMATION_FRAMES = {"walk": 9, "run": 9, "jump": 10, "shoot": 4, "hit": 10}
+HANDS_ANIMATION_FRAMES = {"walk": 10, "run": 10, "jump": 10, "shoot": 10, "reload": 9}
+MUZZLE_FLASH_FRAMES = 9
+
+
 ENGLISH_STRINGS = {
     "phone.guide.name": "Phone Quick Guide",
     "phone.guide.text": (
@@ -29,19 +34,20 @@ ENGLISH_STRINGS = {
     ),
     "save.backup.restore.success": "Previous save restored. The current version is now the backup.",
     "save.backup.restore.fail": "Failed to restore the previous save: [accent]{0}",
-    "setting.fps-mode.name": "First-person astronaut mode",
-    "setting.fps-mode.description": "Switch the camera and controls into an optional first-person view. Turn it off to return to the original Mindustry view. Desktop: press F3 to toggle.",
     "setting.fps-skin.name": "Astronaut suit skin",
-    "setting.fps-skin.description": "Choose one of exactly five suit colors before hosting or joining. Enable first-person mode to use the suit color; it is shared through Mindustry's existing player color during connection.",
+    "setting.fps-skin.description": "Choose one of five suit colors before hosting or joining. The selected color is shared through Mindustry's existing player color during connection.",
     "fps.skin.0": "Classic",
     "fps.skin.1": "Arctic",
     "fps.skin.2": "Abyss",
     "fps.skin.3": "Solar",
     "fps.skin.4": "Nova",
     "fps.skin.locked": "Disconnect before changing your multiplayer skin.",
+    "fps.hud.run": "RUN",
     "fps.hud.mine": "MINE",
     "fps.hud.fire": "FIRE",
-    "fps.hud.desktop": "WASD move · Mouse look · Left mouse fires · Right mouse mines · F3 toggles FPS",
+    "fps.hud.loading": "Loading Aster-9 first-person view...",
+    "fps.hud.respawn": "Respawning...",
+    "fps.hud.desktop": "WASD move · Mouse look · Left click fires · Right click mines · Boost key runs/boosts",
     "a9.menu.subtitle": "FRONTIER PROTOCOL · {0}",
     "a9.online": "Online",
     "a9.online.title": "Aster-9 Network",
@@ -80,19 +86,20 @@ RUSSIAN_STRINGS = {
     ),
     "save.backup.restore.success": "Предыдущая версия восстановлена. Текущая версия сохранена как резервная копия.",
     "save.backup.restore.fail": "Не удалось восстановить предыдущую копию: [accent]{0}",
-    "setting.fps-mode.name": "Режим от первого лица",
-    "setting.fps-mode.description": "Переключает камеру и управление в необязательный вид от первого лица. Выключите режим, чтобы вернуться к оригинальному виду Mindustry. На компьютере нажмите F3.",
     "setting.fps-skin.name": "Костюм космонавта",
-    "setting.fps-skin.description": "Выберите один из пяти цветов костюма до создания или подключения к сетевой игре. Включите режим от первого лица, чтобы использовать цвет костюма; он передаётся через стандартный цвет игрока Mindustry при подключении.",
+    "setting.fps-skin.description": "Выберите один из пяти цветов костюма до создания или подключения к сетевой игре. Цвет передаётся через стандартное поле игрока Mindustry.",
     "fps.skin.0": "Классический",
     "fps.skin.1": "Арктика",
     "fps.skin.2": "Бездна",
     "fps.skin.3": "Солярный",
     "fps.skin.4": "Нова",
     "fps.skin.locked": "Отключитесь от сетевой игры, чтобы сменить скин.",
+    "fps.hud.run": "БЕГ",
     "fps.hud.mine": "ДОБЫЧА",
     "fps.hud.fire": "ОГОНЬ",
-    "fps.hud.desktop": "WASD — движение · Мышь — обзор · ЛКМ — огонь · ПКМ — добыча · F3 — вид FPS",
+    "fps.hud.loading": "Загрузка вида от первого лица...",
+    "fps.hud.respawn": "Возрождение...",
+    "fps.hud.desktop": "WASD — движение · Мышь — обзор · ЛКМ — огонь · ПКМ — добыча · клавиша ускорения — бег/ускорение",
     "a9.menu.subtitle": "ПРОТОКОЛ ФРОНТИРА · {0}",
     "a9.online": "Сетевая игра",
     "a9.online.title": "Сеть «Астер-9»",
@@ -118,13 +125,28 @@ def replace_once(path: Path, old: str, new: str) -> None:
     path.write_text(text.replace(old, new, 1), encoding="utf-8")
 
 
+def copy_prepared_frames(
+    prepared_root: Path,
+    sprite_dir: Path,
+    group: str,
+    action: str,
+    count: int,
+    sprite_prefix: str,
+) -> None:
+    for index in range(1, count + 1):
+        asset = prepared_root / group / action / f"frame-{index:02d}.png"
+        if not asset.is_file():
+            raise SystemExit(f"Missing selected/cleaned animation frame: {asset}")
+        shutil.copyfile(asset, sprite_dir / f"{sprite_prefix}-{index:02d}.png")
+
+
 def append_bundle(path: Path, additions: dict[str, str]) -> None:
     text = path.read_text(encoding="utf-8")
     for key in additions:
         if any(line.split("=", 1)[0].strip() == key for line in text.splitlines() if "=" in line):
             raise SystemExit(f"Bundle key already exists in {path}: {key}")
 
-    section = "\n\n# Android guide, save recovery and optional FPS mode.\n"
+    section = "\n\n# Android guide, save recovery and first-person gameplay.\n"
     section += "\n".join(f"{key} = {value}" for key, value in additions.items())
     path.write_text(text.rstrip() + section + "\n", encoding="utf-8")
 
@@ -156,6 +178,13 @@ def apply_fps(source: Path) -> None:
         raise SystemExit(f"Missing first-person hands texture: {hands}")
     shutil.copyfile(hands, sprite_dir / hands.name)
 
+    prepared = port / "assets/prepared"
+    for action, count in PLAYER_ANIMATION_FRAMES.items():
+        copy_prepared_frames(prepared, sprite_dir, "online-player", action, count, f"fps-online-player-{action}")
+    for action, count in HANDS_ANIMATION_FRAMES.items():
+        copy_prepared_frames(prepared, sprite_dir, "first-person", action, count, f"fps-hands-{action}")
+    copy_prepared_frames(prepared, sprite_dir, "first-person", "muzzle-flash", MUZZLE_FLASH_FRAMES, "fps-muzzle-flash")
+
     fps_source = port / "src/mindustry/graphics/FpsMode.java"
     if not fps_source.is_file():
         raise SystemExit(f"Missing first-person mode source: {fps_source}")
@@ -169,7 +198,7 @@ def apply_fps(source: Path) -> None:
         '            }else{\n'
         '                draw();\n'
         '            }\n',
-        '            if(renderer.pixelate && !FpsMode.active()){\n'
+        '            if(renderer.pixelate && !(FpsMode.active() && state.isGame())){\n'
         '                pixelator.drawPixelate();\n'
         '            }else{\n'
         '                draw();\n'
@@ -184,7 +213,8 @@ def apply_fps(source: Path) -> None:
         '        if(Float.isNaN(camera.position.x) || Float.isNaN(camera.position.y)){\n'
         '            camera.position.set(player);\n'
         '        }\n\n'
-        '        if(FpsMode.active() && FpsMode.render()){\n'
+        '        if(FpsMode.active() && state.isGame()){\n'
+        '            FpsMode.render();\n'
         '            Events.fire(Trigger.postDraw);\n'
         '            return;\n'
         '        }\n\n'
@@ -530,7 +560,6 @@ def apply(source: Path) -> None:
         '        game.sliderPref("saveinterval", 60, 10, 5 * 120, 10, i -> Core.bundle.format("setting.seconds", i));\n\n'
         '        if(mobile){\n',
         '        game.sliderPref("saveinterval", 60, 10, 5 * 120, 10, i -> Core.bundle.format("setting.seconds", i));\n'
-        '        game.checkPref("fps-mode", false, FpsMode::onModeChanged);\n'
         '        game.pref(new SettingsTable.Setting("fps-skin"){\n'
         '            @Override\n'
         '            public void add(SettingsTable table){\n'
