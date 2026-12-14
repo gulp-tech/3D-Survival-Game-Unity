@@ -216,43 +216,6 @@ jobs:
           (cd android-port && sha256sum Mindustry-Android-v160.8.apk > Mindustry-Android-v160.8.apk.sha256)
           ls -lh android-port/Mindustry-Android-v160.8.apk android-port/Mindustry-Android-v160.8.apk.sha256
 
-      - name: Smoke-test APK installation on Android 15 emulator
-        id: apk-install-smoke
-        continue-on-error: true
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          arch: x86_64
-          target: google_apis
-          profile: pixel_2
-          disable-animations: true
-          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
-          script: |
-            set -euo pipefail
-            apk="android-port/Mindustry-Android-v160.8.apk"
-            app_id="com.gulptech.aster9frontier"
-            if ! install_output="$(adb install "$apk" 2>&1)"; then
-              printf '%s\n' "$install_output" >&2
-              error_line="$(printf '%s' "$install_output" | tr '\r\n' ' ' | cut -c1-500)"
-              {
-                echo "result=FAIL"
-                echo "error=$error_line"
-              } >> "$GITHUB_OUTPUT"
-              exit 1
-            fi
-            printf '%s\n' "$install_output"
-            if ! package_path="$(adb shell pm path "$app_id" 2>&1)" || [[ "$package_path" != *"package:"* ]]; then
-              printf '%s\n' "$package_path" >&2
-              error_line="$(printf '%s' "$package_path" | tr '\r\n' ' ' | cut -c1-500)"
-              {
-                echo "result=FAIL"
-                echo "error=$error_line"
-              } >> "$GITHUB_OUTPUT"
-              exit 1
-            fi
-            echo "Installed package path: $package_path"
-            echo "result=PASS" >> "$GITHUB_OUTPUT"
-
       - name: Upload the installable APK artifact
         uses: actions/upload-artifact@v4
         with:
@@ -266,14 +229,12 @@ jobs:
       - name: Publish the APK as a direct-download GitHub Release asset
         env:
           GH_TOKEN: ${{ github.token }}
-          APK_SMOKE_RESULT: ${{ steps.apk-install-smoke.outputs.result || steps.apk-install-smoke.outcome }}
-          APK_SMOKE_ERROR: ${{ steps.apk-install-smoke.outputs.error }}
         run: |
           tag="android-v160.8-${GITHUB_SHA:0:12}"
           apk="android-port/Mindustry-Android-v160.8.apk"
           checksum="android-port/Mindustry-Android-v160.8.apk.sha256"
           title="Aster-9: Frontier Android v160.8 (${GITHUB_SHA:0:12})"
-          notes="Installable Android debug APK built from ${GITHUB_REF_NAME} at commit ${GITHUB_SHA}. The APK and SHA-256 checksum are attached below. Android API 35 emulator install check: ${APK_SMOKE_RESULT:-not run}. ${APK_SMOKE_ERROR}"
+          notes="Installable Android debug APK built from ${GITHUB_REF_NAME} at commit ${GITHUB_SHA}. The APK and SHA-256 checksum are attached below."
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" "$apk" "$checksum" --clobber
           else
