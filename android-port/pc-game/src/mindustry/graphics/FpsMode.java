@@ -36,6 +36,12 @@ public class FpsMode{
     private static final Color fireButtonColor = Color.valueOf("ff806c");
     private static final Color fogColor = Color.valueOf("536779");
     private static final Color unknownFloorColor = Color.valueOf("27313f");
+    private static final Color metalBaseColor = Color.valueOf("536879");
+    private static final Color metalDarkColor = Color.valueOf("263744");
+    private static final Color suitBaseColor = Color.valueOf("c8d5df");
+    private static final Color suitShadowColor = Color.valueOf("536779");
+    private static final Color visorColor = Color.valueOf("173245");
+    private static final Color visorGlowColor = Color.valueOf("75d9e5");
     private static final float joystickDeadzone = 0.08f;
     private static final String[] playerActions = {"walk", "run", "jump", "shoot", "hit"};
     private static final int[] playerActionFrameCounts = {9, 9, 10, 4, 10};
@@ -69,6 +75,7 @@ public class FpsMode{
     private static final Vec3 cornerD = new Vec3();
     private static final Seq<WorldSprite> drawQueue = new Seq<>();
     private static final Seq<WorldSprite> spritePool = new Seq<>();
+    private static final int modelBlock = 0, modelAstronaut = 1, modelRobot = 2;
     private static int spriteCount;
     private static final Vec2 move = new Vec2();
     private static final Vec2 aim = new Vec2();
@@ -172,20 +179,21 @@ public class FpsMode{
 
         boolean typing = Core.scene != null && Core.scene.hasKeyboard();
         if(!mobile && !typing){
-            yaw += Core.input.deltaX() * lookSensitivity;
-            pitch = Mathf.clamp(pitch - Core.input.deltaY() * lookSensitivity, -62f, 26f);
+            // Core.input uses a bottom-left origin on desktop: positive deltaY is a mouse move upward.
+            applyLookDelta(Core.input.deltaX(), Core.input.deltaY(), false);
         }
 
-        float moveX = typing ? 0f : mobile ? (movePointer >= 0 ? touchMoveX : 0f) : Core.input.axis(Binding.moveX);
-        float moveY = typing ? 0f : mobile ? (movePointer >= 0 ? touchMoveY : 0f) : Core.input.axis(Binding.moveY);
-        sprinting = !typing && (mobile ? runPointer >= 0 && !buildOnRunPointer : Core.input.keyDown(Binding.boost));
+        float moveX = typing ? 0f : mobile && movePointer >= 0 ? touchMoveX : Core.input.axis(Binding.moveX);
+        float moveY = typing ? 0f : mobile && movePointer >= 0 ? touchMoveY : Core.input.axis(Binding.moveY);
+        sprinting = !typing && (mobile && runPointer >= 0 ? !buildOnRunPointer : Core.input.keyDown(Binding.boost));
         float forwardX = Mathf.sinDeg(yaw), forwardY = Mathf.cosDeg(yaw);
         float rightX = Mathf.cosDeg(yaw), rightY = -Mathf.sinDeg(yaw);
 
         move.set(forwardX * moveY + rightX * moveX, forwardY * moveY + rightY * moveX);
         if(move.len2() > 1f) move.nor();
         move.scl(unit.speed() * (sprinting ? 1.4f : 1f));
-        unit.moveAt(move);
+        // Respect Mindustry's normal movement mode so non-omnidirectional units can turn and walk too.
+        unit.movePref(move);
         unit.lookAt(90f - yaw);
 
         updateCamera(unit);
@@ -201,6 +209,13 @@ public class FpsMode{
         player.mouseX = aim.x;
         player.mouseY = aim.y;
         return true;
+    }
+
+    /** Applies look input from either coordinate convention without reversing vertical aim. */
+    private static void applyLookDelta(float deltaX, float deltaY, boolean topLeftOrigin){
+        yaw += deltaX * lookSensitivity;
+        float pitchDelta = topLeftOrigin ? -deltaY : deltaY;
+        pitch = Mathf.clamp(pitch + pitchDelta * lookSensitivity, -62f, 26f);
     }
 
     private static void updateMining(Unit unit, boolean held){
@@ -326,6 +341,7 @@ public class FpsMode{
         Draw.blend(Blending.normal);
         Draw.proj(0f, 0f, Core.graphics.getWidth(), Core.graphics.getHeight());
         Draw.reset();
+        drawFirstPersonBody();
         drawHud();
         Draw.flush();
         Draw.proj(Core.scene.getCamera());
@@ -351,13 +367,12 @@ public class FpsMode{
 
     private static boolean loadRegions(){
         if(regionsLoaded) return true;
+        // World models and touch controls are procedural; artwork is optional and must not disable gameplay.
         for(int i = 0; i < skinTotal; i++){
             String name = "fps-astronaut-" + i;
-            if(!Core.atlas.has(name)) return false;
-            astronautRegions[i] = Core.atlas.find(name);
+            astronautRegions[i] = Core.atlas.has(name) ? Core.atlas.find(name) : null;
         }
-        if(!Core.atlas.has("fps-first-person-hands")) return false;
-        handsRegion = Core.atlas.find("fps-first-person-hands");
+        handsRegion = Core.atlas.has("fps-first-person-hands") ? Core.atlas.find("fps-first-person-hands") : null;
 
         for(int action = 0; action < playerActions.length; action++){
             playerFrames[action] = loadAnimation("fps-online-player-" + playerActions[action] + "-", playerActionFrameCounts[action]);
@@ -427,6 +442,143 @@ public class FpsMode{
             cornerC.x, cornerC.y, color,
             cornerD.x, cornerD.y, color
         );
+    }
+
+    private static void setShadedColor(Color color, float shade){
+        Draw.color(Mathf.clamp(color.r * shade), Mathf.clamp(color.g * shade), Mathf.clamp(color.b * shade), color.a);
+    }
+
+    private static boolean visibleFace(float ax, float ay, float az, float bx, float by, float bz, float cx, float cy, float cz){
+        float abx = bx - ax, aby = by - ay, abz = bz - az;
+        float acx = cx - ax, acy = cy - ay, acz = cz - az;
+        float nx = aby * acz - abz * acy;
+        float ny = abz * acx - abx * acz;
+        float nz = abx * acy - aby * acx;
+        float mx = (ax + bx + cx) / 3f, my = (ay + by + cy) / 3f, mz = (az + bz + cz) / 3f;
+        return nx * (fpCamera.position.x - mx) + ny * (fpCamera.position.y - my) + nz * (fpCamera.position.z - mz) > 0.0001f;
+    }
+
+    /** Draws a single visible, flat-shaded polygon from world-space 3D points. */
+    private static void drawWorldQuad(float ax, float ay, float az, float bx, float by, float bz,
+                                      float cx, float cy, float cz, float dx, float dy, float dz,
+                                      Color color, float shade){
+        if(!visibleFace(ax, ay, az, bx, by, bz, cx, cy, cz)) return;
+        if(!projectPoint(ax, ay, az, cornerA) || !projectPoint(bx, by, bz, cornerB)
+        || !projectPoint(cx, cy, cz, cornerC) || !projectPoint(dx, dy, dz, cornerD)) return;
+        setShadedColor(color, shade);
+        Fill.quad(cornerA.x, cornerA.y, cornerB.x, cornerB.y, cornerC.x, cornerC.y, cornerD.x, cornerD.y);
+    }
+
+    private static void drawWorldTriangle(float ax, float ay, float az, float bx, float by, float bz,
+                                          float cx, float cy, float cz, Color color, float shade){
+        if(!visibleFace(ax, ay, az, bx, by, bz, cx, cy, cz)) return;
+        if(!projectPoint(ax, ay, az, cornerA) || !projectPoint(bx, by, bz, cornerB) || !projectPoint(cx, cy, cz, cornerC)) return;
+        setShadedColor(color, shade);
+        Fill.tri(cornerA.x, cornerA.y, cornerB.x, cornerB.y, cornerC.x, cornerC.y);
+    }
+
+    private static float seed01(int seed){
+        int value = seed;
+        value ^= value >>> 16;
+        value *= 0x7feb352d;
+        value ^= value >>> 15;
+        value *= 0x846ca68b;
+        value ^= value >>> 16;
+        return (value & 0x00ffffff) / 16777215f;
+    }
+
+    /** A faceted, extruded crystal shard, lit and culled as real 3D geometry. */
+    private static void drawCrystal(float x, float y, float baseZ, float height, float radius, float rotation, Color color){
+        int sides = 5;
+        float tipX = x + Mathf.cosDeg(rotation + 28f) * radius * 0.12f;
+        float tipY = y + Mathf.sinDeg(rotation + 28f) * radius * 0.12f;
+        float tipZ = baseZ + height;
+        for(int side = 0; side < sides; side++){
+            float angleA = rotation + side * 360f / sides;
+            float angleB = rotation + (side + 1) * 360f / sides;
+            float ax = x + Mathf.cosDeg(angleA) * radius;
+            float ay = y + Mathf.sinDeg(angleA) * radius;
+            float bx = x + Mathf.cosDeg(angleB) * radius;
+            float by = y + Mathf.sinDeg(angleB) * radius;
+            float shade = side % 2 == 0 ? 1.20f : 0.74f;
+            drawWorldTriangle(ax, ay, baseZ, bx, by, baseZ, tipX, tipY, tipZ, color, shade);
+        }
+    }
+
+    private static void drawOreCluster(Tile tile, OreBlock ore, float distanceFade){
+        Color oreColor = Tmp.c3.set(ore.itemDrop == null ? ore.mapColor : ore.itemDrop.color).lerp(skyHorizonColor, distanceFade);
+        float x = tile.worldx(), y = tile.worldy();
+        float half = tilesize * 0.36f;
+        Color shadow = Tmp.c4.set(0f, 0f, 0f, 0.24f);
+        drawWorldQuad(x - half, y - half, 0.06f, x + half, y - half, 0.06f,
+            x + half, y + half, 0.06f, x - half, y + half, 0.06f, shadow, 1f);
+
+        int seed = tile.x * 73856093 ^ tile.y * 19349663 ^ (ore.itemDrop == null ? 0 : ore.itemDrop.name.hashCode());
+        for(int shard = 0; shard < 4; shard++){
+            float a = seed01(seed + shard * 0x9e3779b9);
+            float b = seed01(seed + shard * 0x7f4a7c15);
+            float c = seed01(seed + shard * 0x51ed270b);
+            float angle = a * 360f;
+            float offset = shard == 0 ? 0f : tilesize * (0.07f + b * 0.18f);
+            float cx = x + Mathf.cosDeg(angle) * offset;
+            float cy = y + Mathf.sinDeg(angle) * offset;
+            float radius = tilesize * (0.085f + b * 0.075f);
+            float height = tilesize * (0.32f + c * 0.52f);
+            drawCrystal(cx, cy, 0.16f, height, radius, angle + c * 36f, oreColor);
+        }
+        Draw.color();
+    }
+
+    private static void drawOrientedBox(float centerX, float centerY, float zBottom, float zTop,
+                                        float halfWidth, float halfDepth, float rotation, Color material){
+        float forwardX = Mathf.cosDeg(rotation), forwardY = Mathf.sinDeg(rotation);
+        float rightX = forwardY, rightY = -forwardX;
+        float backLeftX = centerX - rightX * halfWidth - forwardX * halfDepth;
+        float backLeftY = centerY - rightY * halfWidth - forwardY * halfDepth;
+        float backRightX = centerX + rightX * halfWidth - forwardX * halfDepth;
+        float backRightY = centerY + rightY * halfWidth - forwardY * halfDepth;
+        float frontRightX = centerX + rightX * halfWidth + forwardX * halfDepth;
+        float frontRightY = centerY + rightY * halfWidth + forwardY * halfDepth;
+        float frontLeftX = centerX - rightX * halfWidth + forwardX * halfDepth;
+        float frontLeftY = centerY - rightY * halfWidth + forwardY * halfDepth;
+
+        drawWorldQuad(frontLeftX, frontLeftY, zBottom, frontLeftX, frontLeftY, zTop,
+            frontRightX, frontRightY, zTop, frontRightX, frontRightY, zBottom, material, 0.98f);
+        drawWorldQuad(backRightX, backRightY, zBottom, backRightX, backRightY, zTop,
+            backLeftX, backLeftY, zTop, backLeftX, backLeftY, zBottom, material, 0.60f);
+        drawWorldQuad(frontRightX, frontRightY, zBottom, frontRightX, frontRightY, zTop,
+            backRightX, backRightY, zTop, backRightX, backRightY, zBottom, material, 0.76f);
+        drawWorldQuad(backLeftX, backLeftY, zBottom, backLeftX, backLeftY, zTop,
+            frontLeftX, frontLeftY, zTop, frontLeftX, frontLeftY, zBottom, material, 0.72f);
+        drawWorldQuad(backLeftX, backLeftY, zTop, backRightX, backRightY, zTop,
+            frontRightX, frontRightY, zTop, frontLeftX, frontLeftY, zTop, material, 1.18f);
+    }
+
+    private static void drawWorldShadow(float x, float y, float halfWidth, float halfDepth, float rotation, float alpha){
+        float forwardX = Mathf.cosDeg(rotation), forwardY = Mathf.sinDeg(rotation);
+        float rightX = forwardY, rightY = -forwardX;
+        float backLeftX = x - rightX * halfWidth - forwardX * halfDepth;
+        float backLeftY = y - rightY * halfWidth - forwardY * halfDepth;
+        float backRightX = x + rightX * halfWidth - forwardX * halfDepth;
+        float backRightY = y + rightY * halfWidth - forwardY * halfDepth;
+        float frontRightX = x + rightX * halfWidth + forwardX * halfDepth;
+        float frontRightY = y + rightY * halfWidth + forwardY * halfDepth;
+        float frontLeftX = x - rightX * halfWidth + forwardX * halfDepth;
+        float frontLeftY = y - rightY * halfWidth + forwardY * halfDepth;
+        Color shadow = Tmp.c4.set(0f, 0f, 0f, alpha);
+        drawWorldQuad(backLeftX, backLeftY, 0.07f, backRightX, backRightY, 0.07f,
+            frontRightX, frontRightY, 0.07f, frontLeftX, frontLeftY, 0.07f, shadow, 1f);
+    }
+
+    private static boolean drawTexturedWorldQuad(TextureRegion region,
+                                                  float ax, float ay, float az, float bx, float by, float bz,
+                                                  float cx, float cy, float cz, float dx, float dy, float dz){
+        if(region == null || !Core.atlas.isFound(region) || !visibleFace(ax, ay, az, bx, by, bz, cx, cy, cz)) return false;
+        if(!projectPoint(ax, ay, az, cornerA) || !projectPoint(bx, by, bz, cornerB)
+        || !projectPoint(cx, cy, cz, cornerC) || !projectPoint(dx, dy, dz, cornerD)) return false;
+        Draw.color(Color.white);
+        Fill.quad(region, cornerA.x, cornerA.y, cornerB.x, cornerB.y, cornerC.x, cornerC.y, cornerD.x, cornerD.y);
+        return true;
     }
 
     /** Fills the otherwise empty camera background with a cool planetary atmosphere and soft clouds. */
@@ -517,21 +669,25 @@ public class FpsMode{
                 float dx = tile.worldx() - fpCamera.position.x, dy = tile.worldy() - fpCamera.position.y;
                 if(dx * dx + dy * dy > radius2 * 1.12f) continue;
                 Floor overlay = tile.overlay();
-                TextureRegion region = overlay.region;
-                if(overlay.variantRegions != null && overlay.variantRegions.length > 0){
-                    region = overlay.variantRegions[overlay.variant(tile.x, tile.y, overlay.variantRegions.length)];
-                }
-                if(region != null && Core.atlas.isFound(region)){
-                    float distanceFade = Mathf.clamp((Mathf.sqrt(dx * dx + dy * dy) - tilesize * 7f) / (tilesize * 20f)) * 0.48f;
-                    Color overlayTint = Tmp.c1.set(Color.white).lerp(skyHorizonColor, distanceFade);
-                    drawFloorTile(region, tile.worldx(), tile.worldy(), 0.045f, tilesize, overlayTint);
+                float distanceFade = Mathf.clamp((Mathf.sqrt(dx * dx + dy * dy) - tilesize * 7f) / (tilesize * 20f)) * 0.48f;
+                if(overlay instanceof OreBlock ore && ore.itemDrop != null){
+                    drawOreCluster(tile, ore, distanceFade);
+                }else{
+                    TextureRegion region = overlay.region;
+                    if(overlay.variantRegions != null && overlay.variantRegions.length > 0){
+                        region = overlay.variantRegions[overlay.variant(tile.x, tile.y, overlay.variantRegions.length)];
+                    }
+                    if(region != null && Core.atlas.isFound(region)){
+                        Color overlayTint = Tmp.c1.set(Color.white).lerp(skyHorizonColor, distanceFade);
+                        drawFloorTile(region, tile.worldx(), tile.worldy(), 0.045f, tilesize, overlayTint);
+                    }
                 }
             }
         }
     }
 
-    private static WorldSprite obtainSprite(TextureRegion region, float x, float y, float z, float width, float height, float rotation, float color){
-        if(region == null || !Core.atlas.isFound(region)) return null;
+    private static WorldSprite obtainModel(int kind, float x, float y, float z, Tile tile, Color tint,
+                                           float rotation, float gait, float phase, boolean shooting, float scale){
         float dx = x - fpCamera.position.x;
         float dy = y - fpCamera.position.y;
         float dz = z - fpCamera.position.z;
@@ -546,32 +702,259 @@ public class FpsMode{
             spritePool.add(sprite);
         }
         spriteCount++;
-        sprite.set(region, x, y, z, width, height, rotation, color, depth);
+        sprite.set(kind, x, y, z, tile, tint, rotation, gait, phase, shooting, scale, depth);
         drawQueue.add(sprite);
         return sprite;
     }
 
-    private static void drawBillboard(WorldSprite sprite){
-        float cos = Mathf.cosDeg(sprite.rotation), sin = Mathf.sinDeg(sprite.rotation);
-        float rightX = cameraRight.x * cos + worldUp.x * sin;
-        float rightY = cameraRight.y * cos + worldUp.y * sin;
-        float rightZ = cameraRight.z * cos + worldUp.z * sin;
-        float upX = worldUp.x * cos - cameraRight.x * sin;
-        float upY = worldUp.y * cos - cameraRight.y * sin;
-        float upZ = worldUp.z * cos - cameraRight.z * sin;
-        float halfWidth = sprite.width / 2f, halfHeight = sprite.height / 2f;
+    private static void drawWorldModel(WorldSprite sprite){
+        if(sprite.kind == modelBlock){
+            drawBlockModel(sprite.tile);
+        }else if(sprite.kind == modelAstronaut){
+            drawAstronautModel(sprite.x, sprite.y, sprite.rotation, sprite.gait, sprite.phase, sprite.tint, sprite.shooting);
+        }else{
+            drawRobotModel(sprite.x, sprite.y, sprite.z, sprite.rotation, sprite.gait, sprite.phase, sprite.tint, sprite.scale);
+        }
+    }
 
-        if(!projectPoint(sprite.x - rightX * halfWidth - upX * halfHeight, sprite.y - rightY * halfWidth - upY * halfHeight, sprite.z - rightZ * halfWidth - upZ * halfHeight, cornerA)
-        || !projectPoint(sprite.x - rightX * halfWidth + upX * halfHeight, sprite.y - rightY * halfWidth + upY * halfHeight, sprite.z - rightZ * halfWidth + upZ * halfHeight, cornerB)
-        || !projectPoint(sprite.x + rightX * halfWidth + upX * halfHeight, sprite.y + rightY * halfWidth + upY * halfHeight, sprite.z + rightZ * halfWidth + upZ * halfHeight, cornerC)
-        || !projectPoint(sprite.x + rightX * halfWidth - upX * halfHeight, sprite.y + rightY * halfWidth - upY * halfHeight, sprite.z + rightZ * halfWidth - upZ * halfHeight, cornerD)) return;
+    private static boolean isTurretBlock(Block block){
+        String name = block.name;
+        return name.contains("turret") || name.equals("duo") || name.equals("scatter") || name.equals("hail")
+            || name.equals("salvo") || name.equals("swarmer") || name.equals("cyclone") || name.equals("foreshadow");
+    }
 
-        Draw.quad(sprite.region,
-            cornerA.x, cornerA.y, sprite.color,
-            cornerB.x, cornerB.y, sprite.color,
-            cornerC.x, cornerC.y, sprite.color,
-            cornerD.x, cornerD.y, sprite.color
-        );
+    private static float blockModelHeight(Block block){
+        String name = block.name;
+        if(name.contains("wall")) return tilesize * 0.92f;
+        if(isTurretBlock(block)) return tilesize * (1.75f + Math.min(block.size - 1, 2) * 0.25f);
+        if(name.contains("drill") || name.contains("pump")) return tilesize * 1.48f;
+        return tilesize * (block.size > 1 ? 1.35f : 1.28f);
+    }
+
+    private static void drawBlockModel(Tile tile){
+        Block block = tile.block();
+        float x = tile.build == null ? tile.worldx() : tile.build.x;
+        float y = tile.build == null ? tile.worldy() : tile.build.y;
+        float halfX = Math.max(tilesize * 0.43f, tilesize * block.size * 0.48f);
+        float halfY = halfX;
+        float zBottom = 0.22f;
+        float zTop = blockModelHeight(block);
+        float x0 = x - halfX, x1 = x + halfX, y0 = y - halfY, y1 = y + halfY;
+        float cameraX = fpCamera.position.x - x, cameraY = fpCamera.position.y - y;
+        boolean xIsNear = Math.abs(cameraX) >= Math.abs(cameraY);
+        boolean positiveX = cameraX >= 0f, positiveY = cameraY >= 0f;
+        TextureRegion face = block.fullIcon;
+        if(face == null || !Core.atlas.isFound(face)) face = block.region;
+
+        Color shadow = Tmp.c4.set(0f, 0f, 0f, 0.28f);
+        drawWorldQuad(x0 - tilesize * 0.12f, y0 - tilesize * 0.12f, 0.08f,
+            x1 + tilesize * 0.12f, y0 - tilesize * 0.12f, 0.08f,
+            x1 + tilesize * 0.12f, y1 + tilesize * 0.12f, 0.08f,
+            x0 - tilesize * 0.12f, y1 + tilesize * 0.12f, 0.08f, shadow, 1f);
+
+        Color material = Tmp.c1.set(block.mapColor).lerp(metalBaseColor, 0.56f);
+        Color teamColor = Tmp.c2.set(tile.build == null ? Pal.accent : tile.build.team.color);
+        float margin = Math.min(tilesize * 0.14f, halfX * 0.12f);
+        float decalBottom = zBottom + Math.min(tilesize * 0.12f, zTop * 0.12f);
+        float decalTop = zTop - Math.min(tilesize * 0.12f, zTop * 0.12f);
+        if(xIsNear){
+            drawBlockSideY(x0, x1, y0, y1, zBottom, zTop, positiveY, material);
+            drawBlockSideX(x0, x1, y0, y1, zBottom, zTop, positiveX, material);
+            drawBlockFaceTextureX(face, positiveX ? x1 : x0, y0 + margin, y1 - margin, decalBottom, decalTop, positiveX);
+        }else{
+            drawBlockSideX(x0, x1, y0, y1, zBottom, zTop, positiveX, material);
+            drawBlockSideY(x0, x1, y0, y1, zBottom, zTop, positiveY, material);
+            drawBlockFaceTextureY(face, x0 + margin, x1 - margin, positiveY ? y1 : y0, decalBottom, decalTop, positiveY);
+        }
+        drawWorldQuad(x0, y0, zTop, x1, y0, zTop, x1, y1, zTop, x0, y1, zTop, material, 1.16f);
+
+        float rotation = tile.build == null ? 0f : tile.build.rotation * 90f;
+        if(isTurretBlock(block)){
+            float hubWidth = Math.max(tilesize * 0.15f, halfX * 0.30f);
+            float hubDepth = Math.max(tilesize * 0.16f, halfY * 0.29f);
+            drawOrientedBox(x, y, zTop, zTop + tilesize * 0.24f, hubWidth, hubDepth, rotation, metalDarkColor);
+            float forwardX = Mathf.cosDeg(rotation), forwardY = Mathf.sinDeg(rotation);
+            float barrelOffset = halfY * 0.38f;
+            drawOrientedBox(x + forwardX * barrelOffset, y + forwardY * barrelOffset,
+                zTop + tilesize * 0.13f, zTop + tilesize * 0.34f,
+                tilesize * 0.11f, Math.max(tilesize * 0.28f, halfY * 0.39f), rotation, teamColor);
+        }else{
+            float module = Math.max(tilesize * 0.12f, halfX * 0.24f);
+            drawOrientedBox(x, y, zTop, zTop + tilesize * 0.12f, module, module, rotation, teamColor);
+        }
+        Draw.color();
+    }
+
+    private static void drawBlockSideX(float x0, float x1, float y0, float y1, float z0, float z1, boolean positive, Color color){
+        if(positive){
+            drawWorldQuad(x1, y0, z0, x1, y1, z0, x1, y1, z1, x1, y0, z1, color, 0.82f);
+        }else{
+            drawWorldQuad(x0, y1, z0, x0, y0, z0, x0, y0, z1, x0, y1, z1, color, 0.66f);
+        }
+    }
+
+    private static void drawBlockSideY(float x0, float x1, float y0, float y1, float z0, float z1, boolean positive, Color color){
+        if(positive){
+            drawWorldQuad(x1, y1, z0, x0, y1, z0, x0, y1, z1, x1, y1, z1, color, 0.76f);
+        }else{
+            drawWorldQuad(x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, color, 0.92f);
+        }
+    }
+
+    private static void drawBlockFaceTextureX(TextureRegion region, float x, float y0, float y1, float z0, float z1, boolean positive){
+        if(positive){
+            drawTexturedWorldQuad(region, x, y0, z0, x, y1, z0, x, y1, z1, x, y0, z1);
+        }else{
+            drawTexturedWorldQuad(region, x, y1, z0, x, y0, z0, x, y0, z1, x, y1, z1);
+        }
+    }
+
+    private static void drawBlockFaceTextureY(TextureRegion region, float x0, float x1, float y, float z0, float z1, boolean positive){
+        if(positive){
+            drawTexturedWorldQuad(region, x1, y, z0, x0, y, z0, x0, y, z1, x1, y, z1);
+        }else{
+            drawTexturedWorldQuad(region, x0, y, z0, x1, y, z0, x1, y, z1, x0, y, z1);
+        }
+    }
+
+    private static void drawHelmetBand(float x, float y, float rotation,
+                                       float lowerZ, float lowerWidth, float lowerDepth,
+                                       float upperZ, float upperWidth, float upperDepth, Color color){
+        float forwardX = Mathf.cosDeg(rotation), forwardY = Mathf.sinDeg(rotation);
+        float rightX = forwardY, rightY = -forwardX;
+        int sides = 8;
+        for(int i = 0; i < sides; i++){
+            float angleA = i * 360f / sides, angleB = (i + 1) * 360f / sides;
+            float ca = Mathf.cosDeg(angleA), sa = Mathf.sinDeg(angleA);
+            float cb = Mathf.cosDeg(angleB), sb = Mathf.sinDeg(angleB);
+            float ax = x + rightX * ca * lowerWidth + forwardX * sa * lowerDepth;
+            float ay = y + rightY * ca * lowerWidth + forwardY * sa * lowerDepth;
+            float bx = x + rightX * cb * lowerWidth + forwardX * sb * lowerDepth;
+            float by = y + rightY * cb * lowerWidth + forwardY * sb * lowerDepth;
+            float cx = x + rightX * cb * upperWidth + forwardX * sb * upperDepth;
+            float cy = y + rightY * cb * upperWidth + forwardY * sb * upperDepth;
+            float dx = x + rightX * ca * upperWidth + forwardX * sa * upperDepth;
+            float dy = y + rightY * ca * upperWidth + forwardY * sa * upperDepth;
+            drawWorldQuad(ax, ay, lowerZ, bx, by, lowerZ, cx, cy, upperZ, dx, dy, upperZ,
+                color, i % 2 == 0 ? 1.02f : 0.82f);
+        }
+    }
+
+    private static void drawHelmetCap(float x, float y, float rotation, float z, float radius, Color color){
+        float forwardX = Mathf.cosDeg(rotation), forwardY = Mathf.sinDeg(rotation);
+        float rightX = forwardY, rightY = -forwardX;
+        for(int i = 0; i < 8; i++){
+            float angleA = i * 45f, angleB = (i + 1) * 45f;
+            float ax = x + rightX * Mathf.cosDeg(angleA) * radius + forwardX * Mathf.sinDeg(angleA) * radius * 0.82f;
+            float ay = y + rightY * Mathf.cosDeg(angleA) * radius + forwardY * Mathf.sinDeg(angleA) * radius * 0.82f;
+            float bx = x + rightX * Mathf.cosDeg(angleB) * radius + forwardX * Mathf.sinDeg(angleB) * radius * 0.82f;
+            float by = y + rightY * Mathf.cosDeg(angleB) * radius + forwardY * Mathf.sinDeg(angleB) * radius * 0.82f;
+            drawWorldTriangle(x, y, z, ax, ay, z, bx, by, z, color, i % 2 == 0 ? 1.14f : 0.96f);
+        }
+    }
+
+    private static void drawAstronautModel(float x, float y, float rotation, float gait, float phase, Color accent, boolean shooting){
+        float forwardX = Mathf.cosDeg(rotation), forwardY = Mathf.sinDeg(rotation);
+        float rightX = forwardY, rightY = -forwardX;
+        float stride = Mathf.sin(Time.time * 8f + phase) * gait * 1.45f;
+        float bob = Mathf.absin(Time.time + phase, 12f, 0.55f) * gait;
+        drawWorldShadow(x, y, 7.4f, 5.4f, rotation, 0.30f);
+
+        // Life-support pack, articulated legs, and heavy boots create a full silhouette instead of a flat cutout.
+        drawOrientedBox(x - forwardX * 2.05f, y - forwardY * 2.05f, 8f + bob, 23f + bob,
+            3.1f, 1.9f, rotation, metalDarkColor);
+        for(int side = -1; side <= 1; side += 2){
+            float step = stride * side;
+            float legX = x + rightX * side * 2.15f + forwardX * step;
+            float legY = y + rightY * side * 2.15f + forwardY * step;
+            drawOrientedBox(legX, legY, 3.1f + bob, 12.5f + bob, 1.35f, 1.75f, rotation, suitShadowColor);
+            drawOrientedBox(legX + forwardX * 0.5f, legY + forwardY * 0.5f, 0.55f + bob, 3.8f + bob,
+                1.62f, 2.1f, rotation, metalDarkColor);
+            drawOrientedBox(legX + forwardX * 1.0f, legY + forwardY * 1.0f, 3.1f + bob, 4.0f + bob,
+                1.46f, 1.7f, rotation, accent);
+        }
+
+        drawOrientedBox(x, y, 10.7f + bob, 15.2f + bob, 4.0f, 2.65f, rotation, suitShadowColor);
+        drawOrientedBox(x, y, 13.2f + bob, 23.2f + bob, 4.35f, 2.75f, rotation, suitBaseColor);
+        drawOrientedBox(x + forwardX * 2.6f, y + forwardY * 2.6f, 15.3f + bob, 21.5f + bob,
+            3.08f, 0.22f, rotation, metalDarkColor);
+        drawOrientedBox(x + forwardX * 2.88f, y + forwardY * 2.88f, 16.7f + bob, 19.6f + bob,
+            2.18f, 0.16f, rotation, accent);
+
+        for(int side = -1; side <= 1; side += 2){
+            float shoulderX = x + rightX * side * 4.9f + forwardX * 0.15f;
+            float shoulderY = y + rightY * side * 4.9f + forwardY * 0.15f;
+            float armSwing = side * stride * (shooting ? 0.14f : 0.42f);
+            drawOrientedBox(shoulderX, shoulderY, 18.5f + bob, 22.9f + bob, 1.75f, 2.2f, rotation, accent);
+            drawOrientedBox(shoulderX + rightX * side * 0.18f, shoulderY + rightY * side * 0.18f,
+                12.6f + bob, 19.4f + bob, 1.48f, 1.85f, rotation, suitBaseColor);
+            float forearmX = shoulderX + rightX * side * 0.38f + forwardX * (0.7f + armSwing);
+            float forearmY = shoulderY + rightY * side * 0.38f + forwardY * (0.7f + armSwing);
+            drawOrientedBox(forearmX, forearmY, 7.1f + bob, 14.4f + bob, 1.42f, 1.8f, rotation, suitShadowColor);
+            drawOrientedBox(forearmX + forwardX * 0.35f, forearmY + forwardY * 0.35f,
+                7.6f + bob, 10.0f + bob, 1.48f, 1.88f, rotation, accent);
+            drawOrientedBox(forearmX + forwardX * 0.72f, forearmY + forwardY * 0.72f,
+                5.1f + bob, 8.3f + bob, 1.32f, 1.5f, rotation, metalDarkColor);
+        }
+
+        drawHelmetBand(x, y, rotation, 22.2f + bob, 2.55f, 2.15f, 24.1f + bob, 3.55f, 2.8f, suitShadowColor);
+        drawHelmetBand(x, y, rotation, 24.1f + bob, 3.55f, 2.8f, 27.2f + bob, 3.72f, 2.9f, suitBaseColor);
+        drawHelmetBand(x, y, rotation, 27.2f + bob, 3.72f, 2.9f, 29.3f + bob, 2.72f, 2.2f, suitBaseColor);
+        drawHelmetCap(x, y, rotation, 29.3f + bob, 2.72f, suitBaseColor);
+        drawOrientedBox(x + forwardX * 2.52f, y + forwardY * 2.52f, 24.4f + bob, 27.5f + bob,
+            2.72f, 0.24f, rotation, visorColor);
+        drawOrientedBox(x + forwardX * 2.82f, y + forwardY * 2.82f, 25.5f + bob, 26.45f + bob,
+            2.04f, 0.14f, rotation, visorGlowColor);
+        drawOrientedBox(x + forwardX * 3.00f, y + forwardY * 3.00f, 25.72f + bob, 26.18f + bob,
+            1.68f, 0.10f, rotation, visorColor);
+        Draw.color();
+    }
+
+    private static void drawRobotModel(float x, float y, float centerZ, float rotation, float gait, float phase, Color team, float scale){
+        float forwardX = Mathf.cosDeg(rotation), forwardY = Mathf.sinDeg(rotation);
+        float rightX = forwardY, rightY = -forwardX;
+        float height = tilesize * 1.75f * scale;
+        float baseZ = centerZ - height / 2f;
+        float stride = Mathf.sin(Time.time * 8.5f + phase) * gait * tilesize * 0.10f * scale;
+        float halfWidth = tilesize * 0.49f * scale;
+        float halfDepth = tilesize * 0.36f * scale;
+        drawWorldShadow(x, y, halfWidth * 1.32f, halfDepth * 1.45f, rotation, 0.28f);
+
+        for(int side = -1; side <= 1; side += 2){
+            float legX = x + rightX * side * halfWidth * 0.60f + forwardX * stride * side;
+            float legY = y + rightY * side * halfWidth * 0.60f + forwardY * stride * side;
+            drawOrientedBox(legX, legY, baseZ + 0.25f, baseZ + height * 0.42f,
+                tilesize * 0.13f * scale, tilesize * 0.16f * scale, rotation, metalDarkColor);
+            drawOrientedBox(legX + forwardX * tilesize * 0.11f * scale, legY + forwardY * tilesize * 0.11f * scale,
+                baseZ + height * 0.34f, baseZ + height * 0.48f,
+                tilesize * 0.20f * scale, tilesize * 0.22f * scale, rotation, team);
+        }
+
+        drawOrientedBox(x, y, baseZ + height * 0.34f, baseZ + height * 0.79f,
+            halfWidth, halfDepth, rotation, metalBaseColor);
+        drawOrientedBox(x, y, baseZ + height * 0.47f, baseZ + height * 0.72f,
+            halfWidth * 0.82f, halfDepth * 1.08f, rotation, team);
+        drawOrientedBox(x + forwardX * halfDepth * 1.12f, y + forwardY * halfDepth * 1.12f,
+            baseZ + height * 0.47f, baseZ + height * 0.71f,
+            halfWidth * 0.52f, tilesize * 0.08f * scale, rotation, visorColor);
+        drawOrientedBox(x + forwardX * halfDepth * 1.24f, y + forwardY * halfDepth * 1.24f,
+            baseZ + height * 0.57f, baseZ + height * 0.62f,
+            halfWidth * 0.36f, tilesize * 0.05f * scale, rotation, visorGlowColor);
+        for(int side = -1; side <= 1; side += 2){
+            float armX = x + rightX * side * halfWidth * 1.16f;
+            float armY = y + rightY * side * halfWidth * 1.16f;
+            drawOrientedBox(armX, armY, baseZ + height * 0.35f, baseZ + height * 0.77f,
+                tilesize * 0.15f * scale, tilesize * 0.19f * scale, rotation, metalDarkColor);
+            drawOrientedBox(armX + forwardX * tilesize * 0.20f * scale, armY + forwardY * tilesize * 0.20f * scale,
+                baseZ + height * 0.42f, baseZ + height * 0.51f,
+                tilesize * 0.18f * scale, tilesize * 0.24f * scale, rotation, team);
+        }
+        drawOrientedBox(x, y, baseZ + height * 0.77f, baseZ + height * 0.98f,
+            halfWidth * 0.48f, halfDepth * 0.44f, rotation, metalDarkColor);
+        drawOrientedBox(x + forwardX * halfDepth * 0.42f, y + forwardY * halfDepth * 0.42f,
+            baseZ + height * 0.83f, baseZ + height * 0.92f,
+            halfWidth * 0.31f, tilesize * 0.06f * scale, rotation, visorGlowColor);
+        Draw.color();
     }
 
     private static void drawStructuresAndUnits(){
@@ -595,18 +978,16 @@ public class FpsMode{
 
                 Block block = tile.block();
                 if(tile.build != null && (tile.build.tileX() != tile.x || tile.build.tileY() != tile.y)) continue;
-                TextureRegion region = tile.build == null ? block.region : block.fullIcon;
-                if(region == null || !Core.atlas.isFound(region)) region = block.region;
-
-                float width = Math.max(tilesize * block.size * 1.15f, tilesize);
-                float height = Math.max(tilesize * block.size * 1.8f, tilesize * 1.5f);
-                Color color = tile.build != null ? tile.build.team.color : Color.white;
-                obtainSprite(region, tile.worldx(), tile.worldy(), height / 2f, width, height, 0f, color.toFloatBits());
+                float worldX = tile.build == null ? tile.worldx() : tile.build.x;
+                float worldY = tile.build == null ? tile.worldy() : tile.build.y;
+                Color tint = tile.build == null ? block.mapColor : tile.build.team.color;
+                float height = blockModelHeight(block);
+                obtainModel(modelBlock, worldX, worldY, height / 2f, tile, tint, 0f, 0f, 0f, false, 1f);
             }
         }
 
         Groups.unit.each(unit -> {
-            if(unit == null || !unit.isValid() || unit == player.unit() || unit.inFogTo(player.team())) return;
+            if(unit == null || !unit.isValid() || unit == player.unit() || unit.inFogTo(player.team()) || unit.type == null) return;
             float dx = unit.x - fpCamera.position.x, dy = unit.y - fpCamera.position.y;
             if(dx * dx + dy * dy > radius2) return;
 
@@ -614,16 +995,14 @@ public class FpsMode{
             Player other = remotePlayer ? unit.getPlayer() : null;
             float speed = Math.max(0.01f, unit.speed());
             float gait = Mathf.clamp(unit.vel.len() / speed);
-            TextureRegion region = remotePlayer ? playerFrame(unit, other, gait) : unit.type.fullIcon;
-            if(region == null || !Core.atlas.isFound(region)) return;
-
-            float phase = Time.time + (unit.id() % 17) * 0.11f;
-            float bob = Mathf.absin(phase, 11f, 1.1f) * gait + unit.elevation * 2f;
-            float sway = Mathf.sin(phase, 17f, 2.6f) * gait;
-            float height = remotePlayer ? 36f : Math.max(tilesize * 1.8f, unit.hitSize * 1.8f);
-            float width = remotePlayer ? 24f : Math.max(tilesize * 1.2f, height * region.width / Math.max(1f, region.height));
-            Color color = remotePlayer ? skinColors[skinFor(other)] : unit.team.color;
-            obtainSprite(region, unit.x, unit.y, height / 2f + bob, width, height, sway, color.toFloatBits());
+            float phase = (unit.id() % 17) * 0.61f;
+            Color tint = remotePlayer ? skinColors[skinFor(other)] : unit.team.color;
+            float scale = Mathf.clamp(unit.hitSize / Math.max(1f, tilesize), 0.72f, 2.8f);
+            float baseZ = unit.elevation * tilesize * 1.5f;
+            float height = remotePlayer ? 31f : tilesize * 1.75f * scale;
+            int kind = remotePlayer ? modelAstronaut : modelRobot;
+            obtainModel(kind, unit.x, unit.y, baseZ + height / 2f, null, tint, unit.rotation,
+                gait, phase, other != null && other.shooting, scale);
         });
 
         Groups.player.each(other -> {
@@ -632,16 +1011,13 @@ public class FpsMode{
             if(dx * dx + dy * dy > radius2) return;
             Tile tile = world.tileWorld(other.x, other.y);
             if(tile == null || state.rules.fog && !fogControl.isVisibleTile(player.team(), tile.x, tile.y)) return;
-
-            TextureRegion[] hitFrames = playerFrames[playerHit];
-            TextureRegion region = hitFrames == null || hitFrames.length == 0 ? astronautRegions[skinFor(other)] : hitFrames[hitFrames.length - 1];
-            float height = 36f;
-            obtainSprite(region, other.x, other.y, height / 2f, 24f, height, 0f, skinColors[skinFor(other)].toFloatBits());
+            float rotation = Angles.angle(other.x, other.y, fpCamera.position.x, fpCamera.position.y);
+            obtainModel(modelAstronaut, other.x, other.y, 14f, null, skinColors[skinFor(other)], rotation, 0f, 0f, false, 1f);
         });
 
         drawQueue.sort((first, second) -> Float.compare(second.depth, first.depth));
         for(WorldSprite sprite : drawQueue){
-            drawBillboard(sprite);
+            drawWorldModel(sprite);
         }
         drawBuildPreview();
     }
@@ -679,8 +1055,12 @@ public class FpsMode{
 
         boolean valid = canPlaceSelectedBlock(block, tile);
         Color tint = Tmp.c2.set(valid ? Pal.accent : Pal.remove);
-        tint.a = 0.30f;
-        drawFloorTile(Core.atlas.white(), tile.worldx(), tile.worldy(), 0.12f, tilesize * block.size, tint);
+        tint.a = 0.34f;
+        float halfSize = tilesize * block.size * 0.45f;
+        float rotation = control == null || control.input == null ? 0f : control.input.rotation * 90f;
+        drawWorldShadow(tile.worldx(), tile.worldy(), halfSize, halfSize, rotation, 0.22f);
+        drawOrientedBox(tile.worldx(), tile.worldy(), 0.25f, blockModelHeight(block), halfSize, halfSize, rotation, tint);
+        Draw.color();
     }
 
     private static TextureRegion playerFrame(Unit unit, Player other, float gait){
@@ -772,6 +1152,67 @@ public class FpsMode{
 
     private static float fireButtonX(float width){
         return width * 0.91f;
+    }
+
+    private static boolean projectViewPoint(float x, float y, float depth, Vec3 out){
+        float worldX = fpCamera.position.x + cameraRight.x * x + cameraUp.x * y + fpCamera.direction.x * depth;
+        float worldY = fpCamera.position.y + cameraRight.y * x + cameraUp.y * y + fpCamera.direction.y * depth;
+        float worldZ = fpCamera.position.z + cameraRight.z * x + cameraUp.z * y + fpCamera.direction.z * depth;
+        return projectPoint(worldX, worldY, worldZ, out);
+    }
+
+    private static void drawViewQuad(float ax, float ay, float ad, float bx, float by, float bd,
+                                     float cx, float cy, float cd, float dx, float dy, float dd,
+                                     Color color, float shade){
+        if(!projectViewPoint(ax, ay, ad, cornerA) || !projectViewPoint(bx, by, bd, cornerB)
+        || !projectViewPoint(cx, cy, cd, cornerC) || !projectViewPoint(dx, dy, dd, cornerD)) return;
+        setShadedColor(color, shade);
+        Fill.quad(cornerA.x, cornerA.y, cornerB.x, cornerB.y, cornerC.x, cornerC.y, cornerD.x, cornerD.y);
+    }
+
+    /** A small camera-space suit rig adds real depth behind the first-person weapon artwork. */
+    private static void drawViewBox(float centerX, float centerY, float depth,
+                                    float halfWidth, float halfHeight, float halfDepth, Color material){
+        float near = depth - halfDepth, far = depth + halfDepth;
+        drawViewQuad(centerX - halfWidth, centerY - halfHeight, near,
+            centerX - halfWidth, centerY + halfHeight, near,
+            centerX + halfWidth, centerY + halfHeight, near,
+            centerX + halfWidth, centerY - halfHeight, near, material, 1.02f);
+        drawViewQuad(centerX - halfWidth, centerY + halfHeight, near,
+            centerX + halfWidth, centerY + halfHeight, near,
+            centerX + halfWidth, centerY + halfHeight, far,
+            centerX - halfWidth, centerY + halfHeight, far, material, 1.20f);
+        drawViewQuad(centerX + halfWidth, centerY - halfHeight, far,
+            centerX + halfWidth, centerY + halfHeight, far,
+            centerX + halfWidth, centerY + halfHeight, near,
+            centerX + halfWidth, centerY - halfHeight, near, material, 0.74f);
+        drawViewQuad(centerX - halfWidth, centerY - halfHeight, near,
+            centerX - halfWidth, centerY + halfHeight, near,
+            centerX - halfWidth, centerY + halfHeight, far,
+            centerX - halfWidth, centerY - halfHeight, far, material, 0.68f);
+        drawViewQuad(centerX - halfWidth, centerY - halfHeight, far,
+            centerX + halfWidth, centerY - halfHeight, far,
+            centerX + halfWidth, centerY - halfHeight, near,
+            centerX - halfWidth, centerY - halfHeight, near, material, 0.60f);
+    }
+
+    private static void drawFirstPersonBody(){
+        Unit unit = player == null ? null : player.unit();
+        if(unit == null || !unit.isValid()) return;
+        float speed = Math.max(0.01f, unit.speed());
+        float gait = Mathf.clamp(unit.vel.len() / speed);
+        float bob = Mathf.sin(Time.time * 8f, 10f, 0.45f) * gait;
+        Color accent = skinColors[selectedSkin()];
+
+        drawViewBox(0f, -13.6f + bob, 25f, 6.5f, 4.5f, 2.5f, suitShadowColor);
+        drawViewBox(-5.3f, -8.5f + bob, 21f, 2.15f, 3.9f, 2.5f, suitBaseColor);
+        drawViewBox(5.3f, -8.5f + bob, 21f, 2.15f, 3.9f, 2.5f, suitBaseColor);
+        drawViewBox(-4.45f, -11.9f + bob, 17.5f, 1.82f, 3.8f, 2.3f, accent);
+        drawViewBox(4.45f, -11.9f + bob, 17.5f, 1.82f, 3.8f, 2.3f, accent);
+        drawViewBox(-3.2f, -14.3f + bob, 14.8f, 1.72f, 2.0f, 1.9f, metalDarkColor);
+        drawViewBox(3.2f, -14.3f + bob, 14.8f, 1.72f, 2.0f, 1.9f, metalDarkColor);
+        drawViewBox(0f, -17.2f + bob, 28f, 5.8f, 1.0f, 1.0f, accent);
+        Draw.color();
     }
 
     private static boolean insideCircle(float screenX, float screenY, float centerX, float centerY, float radius){
@@ -906,18 +1347,25 @@ public class FpsMode{
     }
 
     private static final class WorldSprite{
-        TextureRegion region;
-        float x, y, z, width, height, rotation, color, depth;
+        int kind;
+        Tile tile;
+        Color tint;
+        float x, y, z, rotation, gait, phase, scale, depth;
+        boolean shooting;
 
-        void set(TextureRegion region, float x, float y, float z, float width, float height, float rotation, float color, float depth){
-            this.region = region;
+        void set(int kind, float x, float y, float z, Tile tile, Color tint, float rotation,
+                 float gait, float phase, boolean shooting, float scale, float depth){
+            this.kind = kind;
             this.x = x;
             this.y = y;
             this.z = z;
-            this.width = width;
-            this.height = height;
+            this.tile = tile;
+            this.tint = tint;
             this.rotation = rotation;
-            this.color = color;
+            this.gait = gait;
+            this.phase = phase;
+            this.shooting = shooting;
+            this.scale = scale;
             this.depth = depth;
         }
     }
@@ -1007,8 +1455,7 @@ public class FpsMode{
                 int deltaX = screenX - lookLastX, deltaY = screenY - lookLastY;
                 int totalX = screenX - lookStartX, totalY = screenY - lookStartY;
                 if(totalX * totalX + totalY * totalY > 64) lookDragged = true;
-                yaw += deltaX * lookSensitivity;
-                pitch = Mathf.clamp(pitch - deltaY * lookSensitivity, -62f, 26f);
+                applyLookDelta(deltaX, deltaY, true);
                 lookLastX = screenX;
                 lookLastY = screenY;
                 return true;
