@@ -38,8 +38,8 @@ cd Mindustry-v160.8
 
 ## First-person gameplay
 
-The FPS renderer is mandatory for gameplay. Android provides a left-side movement stick, touch look, **RUN**, **MINE**, and **FIRE** buttons; desktop uses WASD, mouse look, left-click fire, right-click mine, and the configured Boost key. There is no F3 toggle, optional FPS setting, or top-down gameplay fallback. A short respawn/loading overlay is used instead of reverting the camera if a player or required texture is unavailable. Menus remain 2D.
+The FPS renderer is mandatory for gameplay. Android provides a dynamic left-side movement stick, touch look, **RUN**, **MINE**, and **FIRE** buttons; dragging the stick up moves forward and down moves backward, while swiping up on the right raises the view. Desktop uses WASD, mouse look, left-click fire, right-click mine, and the configured Boost key. The stick includes a responsive curve and frame-rate-independent smoothing. There is no F3 toggle, optional FPS setting, or top-down gameplay fallback. A short respawn overlay is used instead of reverting the camera. Menus remain 2D.
 
-Five astronaut suit colors are available before hosting or joining. The selected color uses Mindustry's existing player-color field; no custom network protocol or remote texture transfer is added. The selected sprite frames cover online-player walk/run/jump/shoot/hit, FPS-hand walk/run/jump/shoot/reload, and muzzle-flash effects. These are 2D sprite animations, not a 3D rig. They are packaged into the APK, but the current environment has no Android runtime for an on-device launch test.
+Five astronaut suit colors are available before hosting or joining. The selected color uses Mindustry's existing player-color field; no custom network protocol or remote texture transfer is added. World astronauts/robots and the first-person suit, articulated arms, gloves, rifle, and muzzle flash are generated from shaded geometry; gameplay does not depend on the legacy hand/player sprite frames. The source/legacy art is still validated by the existing asset pipeline, and the current environment has no Android runtime for an on-device launch test.
 
-Source, prepared animation art, custom menu art, and textures are maintained in `pc-game/`.
+Source, legacy animation art, custom menu art, and textures are maintained in `pc-game/`.

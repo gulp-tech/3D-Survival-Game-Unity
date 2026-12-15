@@ -42,14 +42,12 @@ public class FpsMode{
     private static final Color suitShadowColor = Color.valueOf("536779");
     private static final Color visorColor = Color.valueOf("173245");
     private static final Color visorGlowColor = Color.valueOf("75d9e5");
-    private static final float joystickDeadzone = 0.08f;
-    private static final String[] playerActions = {"walk", "run", "jump", "shoot", "hit"};
-    private static final int[] playerActionFrameCounts = {9, 9, 10, 4, 10};
-    private static final String[] handsActions = {"walk", "run", "jump", "shoot", "reload"};
-    private static final int[] handsActionFrameCounts = {10, 10, 10, 10, 9};
-    private static final int muzzleFlashFrameCount = 9;
-    private static final int playerWalk = 0, playerRun = 1, playerJump = 2, playerShoot = 3, playerHit = 4;
-    private static final int handsWalk = 0, handsRun = 1, handsJump = 2, handsShoot = 3, handsReload = 4;
+    private static final Color gloveColor = Color.valueOf("b9c8d2");
+    private static final Color weaponGlowColor = Color.valueOf("69e3e8");
+    private static final Color muzzleGlowColor = Color.valueOf("ffbd68");
+    private static final float joystickDeadzone = 0.035f;
+    private static final float joystickResponse = 0.82f;
+    private static final float joystickSmoothing = 0.58f;
     private static final Color[] skinColors = {
         Color.valueOf("f3e8d5"), // Classic
         Color.valueOf("96d8f7"), // Arctic
@@ -58,12 +56,6 @@ public class FpsMode{
         Color.valueOf("c98aed")  // Nova
     };
 
-    private static final TextureRegion[] astronautRegions = new TextureRegion[skinTotal];
-    private static final TextureRegion[][] playerFrames = new TextureRegion[playerActions.length][];
-    private static final TextureRegion[][] handsFrames = new TextureRegion[handsActions.length][];
-    private static final TextureRegion[] muzzleFlashFrames = new TextureRegion[muzzleFlashFrameCount];
-    private static TextureRegion handsRegion;
-    private static boolean regionsLoaded;
     private static final Camera3D fpCamera = new Camera3D();
     private static final Vec3 worldUp = new Vec3(0f, 0f, 1f);
     private static final Vec3 cameraRight = new Vec3();
@@ -83,7 +75,7 @@ public class FpsMode{
 
     private static Unit trackedUnit;
     private static float yaw, pitch = -27f;
-    private static float touchMoveX, touchMoveY;
+    private static float touchMoveX, touchMoveY, touchMoveTargetX, touchMoveTargetY;
     private static boolean sprinting, buildOnRunPointer, lookDragged;
     private static int movePointer = -1, lookPointer = -1, firePointer = -1, minePointer = -1, runPointer = -1;
     private static float moveStartX, moveStartY;
@@ -153,7 +145,7 @@ public class FpsMode{
             if(unit != null && unit.mineTile == activeMineTile) unit.mineTile = null;
         }
         movePointer = lookPointer = firePointer = minePointer = runPointer = -1;
-        touchMoveX = touchMoveY = 0f;
+        touchMoveX = touchMoveY = touchMoveTargetX = touchMoveTargetY = 0f;
         sprinting = buildOnRunPointer = lookDragged = false;
         desktopShoot = desktopMine = false;
         activeMineTile = null;
@@ -181,6 +173,11 @@ public class FpsMode{
         if(!mobile && !typing){
             // Core.input uses a bottom-left origin on desktop: positive deltaY is a mouse move upward.
             applyLookDelta(Core.input.deltaX(), Core.input.deltaY(), false);
+        }
+        if(mobile && movePointer >= 0){
+            float blend = 1f - Mathf.pow(1f - joystickSmoothing, Math.max(Time.delta, 0f));
+            touchMoveX += (touchMoveTargetX - touchMoveX) * blend;
+            touchMoveY += (touchMoveTargetY - touchMoveY) * blend;
         }
 
         float moveX = typing ? 0f : mobile && movePointer >= 0 ? touchMoveX : Core.input.axis(Binding.moveX);
@@ -211,7 +208,7 @@ public class FpsMode{
         return true;
     }
 
-    /** Applies look input from either coordinate convention without reversing vertical aim. */
+    /** Keeps upward drags and upward desktop mouse motion looking upward across their different Y origins. */
     private static void applyLookDelta(float deltaX, float deltaY, boolean topLeftOrigin){
         yaw += deltaX * lookSensitivity;
         float pitchDelta = topLeftOrigin ? -deltaY : deltaY;
@@ -291,7 +288,7 @@ public class FpsMode{
         Gl.blendFunc(Gl.srcAlpha, Gl.oneMinusSrcAlpha);
         Gl.disable(Gl.cullFace);
 
-        if(world == null || player == null || !loadRegions()){
+        if(world == null || player == null){
             drawFallback(Core.bundle.get("fps.hud.loading"));
             return true;
         }
@@ -334,14 +331,13 @@ public class FpsMode{
     public static void drawOverlay(){
         if(!active() || state == null || !state.isGame() || state.isPaused() || Core.scene == null || Core.scene.hasDialog()) return;
         if(Core.graphics == null || Core.graphics.getWidth() <= 0 || Core.graphics.getHeight() <= 0) return;
-        if(!loadRegions()) return;
-
         Draw.flush();
         Draw.shader();
         Draw.blend(Blending.normal);
         Draw.proj(0f, 0f, Core.graphics.getWidth(), Core.graphics.getHeight());
         Draw.reset();
         drawFirstPersonBody();
+        drawFirstPersonHandsAndWeapon();
         drawHud();
         Draw.flush();
         Draw.proj(Core.scene.getCamera());
@@ -363,56 +359,6 @@ public class FpsMode{
         Draw.flush();
         Draw.proj(Core.camera);
         Draw.reset();
-    }
-
-    private static boolean loadRegions(){
-        if(regionsLoaded) return true;
-        // World models and touch controls are procedural; artwork is optional and must not disable gameplay.
-        for(int i = 0; i < skinTotal; i++){
-            String name = "fps-astronaut-" + i;
-            astronautRegions[i] = Core.atlas.has(name) ? Core.atlas.find(name) : null;
-        }
-        handsRegion = Core.atlas.has("fps-first-person-hands") ? Core.atlas.find("fps-first-person-hands") : null;
-
-        for(int action = 0; action < playerActions.length; action++){
-            playerFrames[action] = loadAnimation("fps-online-player-" + playerActions[action] + "-", playerActionFrameCounts[action]);
-        }
-        for(int action = 0; action < handsActions.length; action++){
-            handsFrames[action] = loadAnimation("fps-hands-" + handsActions[action] + "-", handsActionFrameCounts[action]);
-        }
-        for(int frame = 0; frame < muzzleFlashFrameCount; frame++){
-            String name = "fps-muzzle-flash-" + frameName(frame + 1);
-            if(Core.atlas.has(name)) muzzleFlashFrames[frame] = Core.atlas.find(name);
-        }
-        regionsLoaded = true;
-        return true;
-    }
-
-    private static TextureRegion[] loadAnimation(String prefix, int count){
-        TextureRegion[] frames = new TextureRegion[count];
-        for(int i = 0; i < count; i++){
-            String name = prefix + frameName(i + 1);
-            if(!Core.atlas.has(name)) return null;
-            frames[i] = Core.atlas.find(name);
-        }
-        return frames;
-    }
-
-    private static String frameName(int frame){
-        return frame < 10 ? "0" + frame : String.valueOf(frame);
-    }
-
-    private static TextureRegion animationFrame(TextureRegion[] frames, float time, float framesPerSecond, boolean pingPong){
-        if(frames == null || frames.length == 0) return null;
-        int count = frames.length;
-        int frame = Math.max(0, (int)(time * framesPerSecond));
-        if(pingPong && count > 2){
-            int cycle = count * 2 - 2;
-            int index = Math.floorMod(frame, cycle);
-            if(index >= count) index = cycle - index;
-            return frames[index];
-        }
-        return frames[frame % count];
     }
 
     private static boolean projectPoint(float x, float y, float z, Vec3 out){
@@ -1063,27 +1009,6 @@ public class FpsMode{
         Draw.color();
     }
 
-    private static TextureRegion playerFrame(Unit unit, Player other, float gait){
-        int skin = skinFor(other);
-        if(unit.hitTime() > 0.04f){
-            TextureRegion[] hitFrames = playerFrames[playerHit];
-            if(hitFrames != null && hitFrames.length > 0){
-                float progress = Mathf.clamp(1f - unit.hitTime());
-                return hitFrames[Math.min(hitFrames.length - 1, (int)(progress * hitFrames.length))];
-            }
-        }
-
-        int action = -1;
-        if(unit.isFlying() || other != null && other.boosting) action = playerJump;
-        else if(other != null && other.shooting) action = playerShoot;
-        else if(gait > 0.62f) action = playerRun;
-        else if(gait > 0.08f) action = playerWalk;
-
-        if(action < 0) return astronautRegions[skin];
-        TextureRegion frame = animationFrame(playerFrames[action], Time.time + (unit.id() % 17) * 0.11f, action == playerShoot ? 18f : 11f, true);
-        return frame == null ? astronautRegions[skin] : frame;
-    }
-
     private static int skinFor(Player other){
         if(other == null) return 0;
         int color = other.color.rgba();
@@ -1127,7 +1052,7 @@ public class FpsMode{
     }
 
     private static float joystickRadius(float width, float height){
-        return Math.min(width, height) * 0.105f;
+        return Math.min(width, height) * 0.12f;
     }
 
     private static float actionButtonY(float height){
@@ -1170,7 +1095,69 @@ public class FpsMode{
         Fill.quad(cornerA.x, cornerA.y, cornerB.x, cornerB.y, cornerC.x, cornerC.y, cornerD.x, cornerD.y);
     }
 
-    /** A small camera-space suit rig adds real depth behind the first-person weapon artwork. */
+    /** Camera-space geometry helpers keep the first-person suit, arms and weapon fully procedural. */
+    private static void drawViewTriangle(float ax, float ay, float ad, float bx, float by, float bd,
+                                         float cx, float cy, float cd, Color color, float shade){
+        if(!projectViewPoint(ax, ay, ad, cornerA) || !projectViewPoint(bx, by, bd, cornerB)
+        || !projectViewPoint(cx, cy, cd, cornerC)) return;
+        setShadedColor(color, shade);
+        Fill.tri(cornerA.x, cornerA.y, cornerB.x, cornerB.y, cornerC.x, cornerC.y);
+    }
+
+    /** Draws a faceted procedural limb between camera-space joints. */
+    private static void drawViewLimb(float startX, float startY, float startDepth,
+                                     float endX, float endY, float endDepth,
+                                     float halfWidth, float halfDepth, Color material, float shade){
+        float dx = endX - startX, dy = endY - startY, dz = endDepth - startDepth;
+        float length = Mathf.sqrt(dx * dx + dy * dy + dz * dz);
+        if(length <= 0.0001f) return;
+
+        float planarLength = Mathf.sqrt(dx * dx + dy * dy);
+        float ux = planarLength > 0.0001f ? -dy / planarLength : 1f;
+        float uy = planarLength > 0.0001f ? dx / planarLength : 0f;
+        float axisX = dx / length, axisY = dy / length, axisDepth = dz / length;
+        float vx = -axisDepth * uy, vy = axisDepth * ux, vDepth = axisX * uy - axisY * ux;
+        float vLength = Mathf.sqrt(vx * vx + vy * vy + vDepth * vDepth);
+        if(vLength > 0.0001f){
+            vx /= vLength;
+            vy /= vLength;
+            vDepth /= vLength;
+        }
+
+        float sx0 = startX - ux * halfWidth - vx * halfDepth;
+        float sy0 = startY - uy * halfWidth - vy * halfDepth;
+        float sd0 = startDepth - vDepth * halfDepth;
+        float sx1 = startX + ux * halfWidth - vx * halfDepth;
+        float sy1 = startY + uy * halfWidth - vy * halfDepth;
+        float sd1 = startDepth - vDepth * halfDepth;
+        float sx2 = startX + ux * halfWidth + vx * halfDepth;
+        float sy2 = startY + uy * halfWidth + vy * halfDepth;
+        float sd2 = startDepth + vDepth * halfDepth;
+        float sx3 = startX - ux * halfWidth + vx * halfDepth;
+        float sy3 = startY - uy * halfWidth + vy * halfDepth;
+        float sd3 = startDepth + vDepth * halfDepth;
+
+        float ex0 = endX - ux * halfWidth - vx * halfDepth;
+        float ey0 = endY - uy * halfWidth - vy * halfDepth;
+        float ed0 = endDepth - vDepth * halfDepth;
+        float ex1 = endX + ux * halfWidth - vx * halfDepth;
+        float ey1 = endY + uy * halfWidth - vy * halfDepth;
+        float ed1 = endDepth - vDepth * halfDepth;
+        float ex2 = endX + ux * halfWidth + vx * halfDepth;
+        float ey2 = endY + uy * halfWidth + vy * halfDepth;
+        float ed2 = endDepth + vDepth * halfDepth;
+        float ex3 = endX - ux * halfWidth + vx * halfDepth;
+        float ey3 = endY - uy * halfWidth + vy * halfDepth;
+        float ed3 = endDepth + vDepth * halfDepth;
+
+        drawViewQuad(sx0, sy0, sd0, sx3, sy3, sd3, sx2, sy2, sd2, sx1, sy1, sd1, material, shade * 0.78f);
+        drawViewQuad(ex0, ey0, ed0, ex1, ey1, ed1, ex2, ey2, ed2, ex3, ey3, ed3, material, shade * 0.72f);
+        drawViewQuad(sx0, sy0, sd0, sx1, sy1, sd1, ex1, ey1, ed1, ex0, ey0, ed0, material, shade * 0.86f);
+        drawViewQuad(sx1, sy1, sd1, sx2, sy2, sd2, ex2, ey2, ed2, ex1, ey1, ed1, material, shade * 1.08f);
+        drawViewQuad(sx2, sy2, sd2, sx3, sy3, sd3, ex3, ey3, ed3, ex2, ey2, ed2, material, shade * 0.95f);
+        drawViewQuad(sx3, sy3, sd3, sx0, sy0, sd0, ex0, ey0, ed0, ex3, ey3, ed3, material, shade * 0.68f);
+    }
+
     private static void drawViewBox(float centerX, float centerY, float depth,
                                     float halfWidth, float halfHeight, float halfDepth, Color material){
         float near = depth - halfDepth, far = depth + halfDepth;
@@ -1202,16 +1189,101 @@ public class FpsMode{
         float speed = Math.max(0.01f, unit.speed());
         float gait = Mathf.clamp(unit.vel.len() / speed);
         float bob = Mathf.sin(Time.time * 8f, 10f, 0.45f) * gait;
+        float sway = Mathf.sin(Time.time * 5f, 0.32f, 1f) * gait;
         Color accent = skinColors[selectedSkin()];
 
-        drawViewBox(0f, -13.6f + bob, 25f, 6.5f, 4.5f, 2.5f, suitShadowColor);
-        drawViewBox(-5.3f, -8.5f + bob, 21f, 2.15f, 3.9f, 2.5f, suitBaseColor);
-        drawViewBox(5.3f, -8.5f + bob, 21f, 2.15f, 3.9f, 2.5f, suitBaseColor);
-        drawViewBox(-4.45f, -11.9f + bob, 17.5f, 1.82f, 3.8f, 2.3f, accent);
-        drawViewBox(4.45f, -11.9f + bob, 17.5f, 1.82f, 3.8f, 2.3f, accent);
-        drawViewBox(-3.2f, -14.3f + bob, 14.8f, 1.72f, 2.0f, 1.9f, metalDarkColor);
-        drawViewBox(3.2f, -14.3f + bob, 14.8f, 1.72f, 2.0f, 1.9f, metalDarkColor);
-        drawViewBox(0f, -17.2f + bob, 28f, 5.8f, 1.0f, 1.0f, accent);
+        // Camera-space chest, shoulder plates, sleeves and waist are all generated from shaded geometry.
+        drawViewBox(0f, -13.1f + bob, 27f, 6.15f, 4.8f, 3.1f, suitShadowColor);
+        drawViewBox(0f, -11.5f + bob, 24f, 4.75f, 4.05f, 2.35f, suitBaseColor);
+        drawViewBox(0f, -11.45f + bob, 21.2f, 3.65f, 2.65f, 1.15f, accent);
+        drawViewBox(0f, -16.8f + bob, 26f, 5.1f, 1.65f, 2.8f, metalDarkColor);
+        drawViewBox(0f, -16.25f + bob, 23f, 4.1f, 0.78f, 1.05f, accent);
+        drawViewBox(-5.2f, -9.7f + bob, 22.5f, 2.05f, 2.35f, 2.45f, accent);
+        drawViewBox(5.2f, -9.7f + bob, 22.5f, 2.05f, 2.35f, 2.45f, accent);
+
+        drawViewLimb(-5.1f, -9.7f + bob, 22.5f, -4.25f, -8.0f + bob + sway, 18.2f,
+            1.72f, 1.42f, suitShadowColor, 1f);
+        drawViewLimb(5.1f, -9.7f + bob, 22.5f, 4.25f, -8.0f + bob - sway, 18.2f,
+            1.72f, 1.42f, suitShadowColor, 1f);
+        drawViewLimb(-4.25f, -8.0f + bob + sway, 18.2f, -3.15f, -6.25f + bob + sway, 14.8f,
+            1.35f, 1.12f, suitBaseColor, 0.98f);
+        drawViewLimb(4.25f, -8.0f + bob - sway, 18.2f, 3.15f, -6.25f + bob - sway, 14.8f,
+            1.35f, 1.12f, suitBaseColor, 0.98f);
+        drawViewLimb(-4.8f, -9.5f + bob + sway, 21.9f, -4.15f, -8.1f + bob + sway, 18.2f,
+            0.58f, 0.42f, accent, 1.12f);
+        drawViewLimb(4.8f, -9.5f + bob - sway, 21.9f, 4.15f, -8.1f + bob - sway, 18.2f,
+            0.58f, 0.42f, accent, 1.12f);
+        Draw.color();
+    }
+
+    private static void drawFirstPersonHandsAndWeapon(){
+        Unit unit = player == null ? null : player.unit();
+        if(unit == null || !unit.isValid()) return;
+
+        float speed = Math.max(0.01f, unit.speed());
+        float gait = Mathf.clamp(unit.vel.len() / speed);
+        float bob = Mathf.sin(Time.time * 8f, 10f, 0.45f) * gait;
+        float sway = Mathf.sin(Time.time * 5f, 0.32f, 1f) * gait;
+        boolean firing = player != null && player.shooting;
+        float recoil = firing ? 0.45f + Mathf.absin(Time.time, 18f, 0.32f) : 0f;
+        float weaponX = 0.12f + sway * 0.3f;
+        float weaponY = -4.9f + bob * 0.45f - recoil * 0.45f - (sprinting ? gait * 0.7f : 0f);
+        float weaponDepth = 15.6f - recoil * 0.6f;
+        Color accent = skinColors[selectedSkin()];
+
+        // Forearms flow out from the procedural suit and converge naturally on the weapon.
+        drawViewLimb(-3.15f, -6.25f + bob + sway, 14.8f, -1.72f + weaponX, -4.95f + weaponY * 0.12f, 15.6f,
+            1.20f, 0.92f, suitShadowColor, 0.96f);
+        drawViewLimb(3.15f, -6.25f + bob - sway, 14.8f, 1.38f + weaponX, -5.35f + weaponY * 0.10f, 12.7f,
+            1.16f, 0.88f, suitBaseColor, 1.02f);
+        drawViewBox(-2.2f + weaponX, -5.05f + bob, 15.4f, 1.32f, 0.68f, 0.92f, metalDarkColor);
+        drawViewBox(1.62f + weaponX, -5.45f + bob, 12.9f, 1.20f, 0.72f, 0.82f, metalDarkColor);
+
+        // A compact low-poly carbine: barrel, handguard, receiver, rail, sight, stock and grip.
+        drawViewBox(weaponX, weaponY + 0.30f, 22.8f - recoil * 0.6f, 0.48f, 0.45f, 5.4f, metalDarkColor);
+        drawViewBox(weaponX, weaponY + 0.30f, 18.8f - recoil * 0.6f, 0.88f, 0.72f, 3.7f, metalBaseColor);
+        drawViewBox(weaponX, weaponY + 0.05f, weaponDepth, 1.45f, 1.08f, 3.05f, metalDarkColor);
+        drawViewBox(weaponX, weaponY + 0.12f, weaponDepth - 0.55f, 1.20f, 0.75f, 2.65f, metalBaseColor);
+        drawViewBox(weaponX, weaponY - 0.90f, weaponDepth - 0.15f, 0.64f, 0.92f, 0.82f, metalDarkColor);
+        drawViewBox(weaponX + 1.15f, weaponY - 1.55f, 12.5f - recoil * 0.6f, 0.56f, 1.38f, 0.70f, metalDarkColor);
+        drawViewBox(weaponX + 1.15f, weaponY - 2.13f, 12.65f - recoil * 0.6f, 0.42f, 0.32f, 0.58f, accent);
+        drawViewBox(weaponX, weaponY + 1.30f, weaponDepth + 0.2f, 0.62f, 0.34f, 1.05f, metalDarkColor);
+        drawViewBox(weaponX, weaponY + 1.62f, weaponDepth + 0.1f, 0.34f, 0.34f, 0.42f, weaponGlowColor);
+        drawViewBox(weaponX, weaponY + 0.82f, 18.4f - recoil * 0.6f, 0.54f, 0.22f, 2.75f, weaponGlowColor);
+        drawViewBox(weaponX - 1.05f, weaponY - 0.10f, 18.0f - recoil * 0.6f, 0.52f, 0.82f, 1.65f, metalDarkColor);
+
+        // Gloved palms and individual fingers sit in front of the gun, completing the hand silhouettes.
+        float leftPalmX = -1.78f + weaponX, rightPalmX = 1.35f + weaponX;
+        drawViewBox(leftPalmX, -4.88f + bob, 15.0f, 1.03f, 0.72f, 0.66f, gloveColor);
+        drawViewBox(rightPalmX, -5.33f + bob, 12.55f, 0.98f, 0.74f, 0.62f, gloveColor);
+        drawViewBox(leftPalmX - 0.78f, -5.14f + bob, 14.35f, 0.36f, 0.78f, 0.82f, accent);
+        drawViewBox(rightPalmX + 0.76f, -5.58f + bob, 12.0f, 0.30f, 0.82f, 0.72f, accent);
+        for(int finger = 0; finger < 4; finger++){
+            float spread = (finger - 1.5f) * 0.42f;
+            drawViewLimb(leftPalmX + spread, -4.58f + bob, 15.0f,
+                leftPalmX + spread + 0.12f, -5.05f + bob, 14.1f,
+                0.23f, 0.18f, gloveColor, 1.02f);
+            drawViewLimb(rightPalmX - 0.45f, -5.08f + bob + spread * 0.34f, 12.5f,
+                rightPalmX - 0.88f, -4.88f + bob + spread * 0.34f, 13.2f,
+                0.22f, 0.17f, gloveColor, 1.02f);
+        }
+        drawViewLimb(leftPalmX + 0.78f, -5.02f + bob, 14.8f, leftPalmX + 1.12f, -4.62f + bob, 15.2f,
+            0.26f, 0.19f, gloveColor, 1.02f);
+        drawViewLimb(rightPalmX - 0.78f, -5.54f + bob, 12.6f, rightPalmX - 1.08f, -5.15f + bob, 13.0f,
+            0.26f, 0.19f, gloveColor, 1.02f);
+
+        if(firing && ((int)(Time.time * 24f) % 3) != 0){
+            float flashX = weaponX;
+            float flashY = weaponY + 0.30f;
+            float flashDepth = 28.2f - recoil * 0.6f;
+            float flashScale = 0.74f + Mathf.absin(Time.time, 16f, 0.25f);
+            drawViewTriangle(flashX - 0.62f * flashScale, flashY - 0.24f, flashDepth,
+                flashX + 0.62f * flashScale, flashY - 0.24f, flashDepth,
+                flashX, flashY + 1.18f * flashScale, flashDepth + 0.7f, muzzleGlowColor, 1.18f);
+            drawViewTriangle(flashX - 0.25f * flashScale, flashY - 0.12f, flashDepth - 0.15f,
+                flashX + 0.25f * flashScale, flashY - 0.12f, flashDepth - 0.15f,
+                flashX, flashY + 0.64f * flashScale, flashDepth + 0.45f, Color.white, 1.1f);
+        }
         Draw.color();
     }
 
@@ -1224,26 +1296,8 @@ public class FpsMode{
         float width = Core.graphics.getWidth(), height = Core.graphics.getHeight();
         float centerX = width / 2f, centerY = height / 2f;
         float uiScale = Mathf.clamp(Math.min(width, height) / 720f, 0.9f, 1.6f);
-        Unit local = player == null ? null : player.unit();
-        float gait = local == null ? 0f : Mathf.clamp(local.vel.len() / Math.max(0.01f, local.speed()));
-        float bob = Mathf.sin(Time.time, 12f, 4f) * gait;
 
-        // Fit the complete wide arm texture inside the safe bottom edge on both portrait and landscape phones.
-        if(local != null && local.isValid() && handsRegion != null){
-            float handsWidth = Math.min(width * 1.05f, height * 1.80f);
-            float handsHeight = handsWidth * handsRegion.height / Math.max(1f, handsRegion.width);
-            float handsY = handsHeight / 2f + height * 0.022f + bob * 0.35f;
-            TextureRegion currentHands = handsFrame(local, gait);
-            // Preserve the source's suit colors; tinting the full overlay made gloves and the gun look muddy.
-            Draw.color(Color.white);
-            Draw.rect(currentHands == null ? handsRegion : currentHands, centerX + bob * 0.45f, handsY, handsWidth, handsHeight);
-            if(player != null && player.shooting){
-                drawMuzzleFlash(centerX + handsWidth * 0.035f, handsY + handsHeight * 0.78f, handsWidth);
-            }
-            Draw.color();
-        }
-
-        // Keep the reticle above the hand sprite and the world scene.
+        // Keep the reticle above the procedural hands and world scene.
         Draw.color(Pal.accent);
         Lines.stroke(1.8f * uiScale);
         float cross = 10f * uiScale;
@@ -1263,7 +1317,7 @@ public class FpsMode{
             Lines.stroke(3f * uiScale);
             Lines.circle(stickX, stickY, stickRadius);
             Draw.color(0.78f, 0.88f, 0.96f, 0.96f);
-            Fill.circle(stickX + touchMoveX * stickRadius * 0.58f, stickY + touchMoveY * stickRadius * 0.58f, stickRadius * 0.30f);
+            Fill.circle(stickX + touchMoveX * stickRadius * 0.68f, stickY + touchMoveY * stickRadius * 0.68f, stickRadius * 0.30f);
 
             float radius = actionButtonRadius(width, height);
             float buttonY = actionButtonY(height);
@@ -1293,56 +1347,10 @@ public class FpsMode{
         Fonts.outline.setColor(Color.white);
     }
 
-    private static TextureRegion handsFrame(Unit unit, float gait){
-        if(unit == null) return handsRegion;
-        if(player != null && player.shooting){
-            TextureRegion frame = animationFrame(handsFrames[handsShoot], Time.time, 24f, true);
-            if(frame != null) return frame;
-        }
-
-        float reload = weaponReloadProgress(unit);
-        TextureRegion[] reloadFrames = handsFrames[handsReload];
-        if(reload > 0.55f && reloadFrames != null && reloadFrames.length > 0){
-            float progress = Mathf.clamp((1f - reload) / 0.45f);
-            int index = Math.min(reloadFrames.length - 1, (int)(progress * reloadFrames.length));
-            return reloadFrames[index];
-        }
-
-        int action = -1;
-        if(unit.isFlying()) action = handsJump;
-        else if(sprinting || player != null && player.boosting || gait > 0.72f) action = handsRun;
-        else if(gait > 0.08f) action = handsWalk;
-        if(action < 0) return handsRegion;
-
-        TextureRegion frame = animationFrame(handsFrames[action], Time.time, action == handsRun ? 16f : 12f, true);
-        return frame == null ? handsRegion : frame;
-    }
-
-    private static float weaponReloadProgress(Unit unit){
-        float progress = 0f;
-        for(var mount : unit.mounts()){
-            float duration = mount.weapon.reload;
-            if(duration > 0f && mount.reload > 0f){
-                progress = Math.max(progress, Mathf.clamp(mount.reload / duration));
-            }
-        }
-        return progress;
-    }
-
-    private static void drawMuzzleFlash(float centerX, float muzzleY, float handsWidth){
-        if(muzzleFlashFrames.length == 0) return;
-        int phase = Math.floorMod((int)(Time.time * 24f), muzzleFlashFrameCount + 3);
-        if(phase >= muzzleFlashFrameCount || muzzleFlashFrames[phase] == null) return;
-        float size = handsWidth * 0.22f;
-        Draw.color(Color.white);
-        Draw.rect(muzzleFlashFrames[phase], centerX + handsWidth * 0.035f, muzzleY, size, size);
-    }
-
     public static void dispose(){
         drawQueue.clear();
         spritePool.clear();
         spriteCount = 0;
-        regionsLoaded = false;
         trackedUnit = null;
     }
 
@@ -1411,18 +1419,20 @@ public class FpsMode{
                 return true;
             }
 
-            float stickRadius = joystickRadius(screenWidth, screenHeight) * 1.55f;
-            boolean leftThumbZone = screenX <= screenWidth * 0.43f && screenY >= screenHeight * 0.52f;
-            if(movePointer < 0 && (insideCircle(screenX, bottomY, joystickX(screenWidth), joystickY(screenHeight), stickRadius) || leftThumbZone)){
+            boolean uiTouch = isUi(screenX, screenY);
+            float stickRadius = joystickRadius(screenWidth, screenHeight) * 1.75f;
+            boolean leftThumbZone = screenX <= screenWidth * 0.45f && screenY >= screenHeight * 0.45f;
+            if(!uiTouch && movePointer < 0
+            && (insideCircle(screenX, bottomY, joystickX(screenWidth), joystickY(screenHeight), stickRadius) || leftThumbZone)){
                 movePointer = pointer;
                 moveStartX = screenX;
                 moveStartY = screenY;
-                touchMoveX = touchMoveY = 0f;
+                touchMoveX = touchMoveY = touchMoveTargetX = touchMoveTargetY = 0f;
                 return true;
             }
 
             // Let menus and HUD widgets receive input, but use every unobstructed right-side drag to look around.
-            if(isUi(screenX, screenY)) return false;
+            if(uiTouch) return false;
             if(lookPointer < 0 && screenX > screenWidth * 0.43f){
                 lookPointer = pointer;
                 lookDragged = false;
@@ -1439,15 +1449,17 @@ public class FpsMode{
             if(pointer == movePointer){
                 float radius = Math.max(1f, joystickRadius(Core.graphics.getWidth(), Core.graphics.getHeight()));
                 float x = (screenX - moveStartX) / radius;
+                // Touch Y is top-left-origin while world +Y is forward: dragging up must produce positive moveY.
                 float y = (moveStartY - screenY) / radius;
                 float length = Mathf.sqrt(x * x + y * y);
                 if(length <= joystickDeadzone){
-                    touchMoveX = touchMoveY = 0f;
+                    touchMoveTargetX = touchMoveTargetY = 0f;
                 }else{
-                    float strength = (Math.min(length, 1f) - joystickDeadzone) / (1f - joystickDeadzone);
+                    float normalized = Mathf.clamp((Math.min(length, 1f) - joystickDeadzone) / (1f - joystickDeadzone));
+                    float strength = Mathf.pow(normalized, joystickResponse);
                     float scale = strength / length;
-                    touchMoveX = x * scale;
-                    touchMoveY = y * scale;
+                    touchMoveTargetX = x * scale;
+                    touchMoveTargetY = y * scale;
                 }
                 return true;
             }
@@ -1467,7 +1479,7 @@ public class FpsMode{
         public boolean touchUp(int screenX, int screenY, int pointer, KeyCode button){
             if(pointer == movePointer){
                 movePointer = -1;
-                touchMoveX = touchMoveY = 0f;
+                touchMoveX = touchMoveY = touchMoveTargetX = touchMoveTargetY = 0f;
                 return active();
             }
             if(pointer == lookPointer){
